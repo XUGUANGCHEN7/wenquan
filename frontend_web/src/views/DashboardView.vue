@@ -46,7 +46,7 @@ onMounted(load)
       <article class="metric-card"><span>今日票券核验</span><strong>{{ summary?.ticket_verifications ?? "—" }}</strong><small>已记录单次人工入园</small></article>
       <article class="metric-card"><span>今日私汤核验</span><strong>{{ summary?.private_verifications ?? "—" }}</strong><small>已核验并起算的私汤房</small></article>
       <article class="metric-card"><span>待处理异常</span><strong>{{ exceptionCount }}</strong><small>{{ canViewExceptions ? "退款、设备、冲突与送达" : "商家账号仅处理出餐队列" }}</small></article>
-      <article class="metric-card"><span>占用中私汤房</span><strong>{{ canViewRooms ? occupied : "—" }}</strong><small>使用、待清洁与清洁中</small></article>
+      <article class="metric-card"><span>占用中私汤房</span><strong>{{ canViewRooms ? occupied : "—" }}</strong><small>使用中及其他占用房间</small></article>
       <article class="metric-card"><span>支付模式</span><strong class="text-value">{{ status.payment_mode ?? "—" }}</strong><small>正式环境需替换支付适配器</small></article>
       <article class="metric-card"><span>设备模式</span><strong class="text-value">{{ status.device_mode ?? "—" }}</strong><small>真实 SDK/NFC 尚未联调</small></article>
     </section>
@@ -54,7 +54,7 @@ onMounted(load)
       <section class="panel"><div class="panel-head"><h2>今日工作提示</h2></div>
         <ol class="task-list">
           <li><span>01</span><div><strong>前台人工核验票券</strong><p>每张票只允许一次入园；闸机与自动重进不在本期范围。</p></div></li>
-          <li><span>02</span><div><strong>分房前重查实际使用与清洁</strong><p>晚到可能撞上下一笔预约，冲突时不得覆盖或静默顺延。</p></div></li>
+          <li><span>02</span><div><strong>分房前重查可用房间与使用时段</strong><p>晚到可能撞上下一笔预约，冲突时不得覆盖或静默顺延。</p></div></li>
           <li><span>03</span><div><strong>设备结果未知时停止重试</strong><p>核实实体卡真实权限后再补偿，不自动释放柜位。</p></div></li>
         </ol>
       </section>

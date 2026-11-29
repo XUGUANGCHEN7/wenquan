@@ -15,7 +15,6 @@ const depositId = ref("")
 const cardId = ref("")
 const bindingId = ref("")
 const returnReason = ref("实物手牌已回收并核对该次发放记录")
-const cleanLockerId = ref("")
 const paidDeposits = computed(() => data.value?.deposits.filter((item) => item.status === "PAID") ?? [])
 const boundCards = computed(() => data.value?.bindings.filter((item) => item.status === "BOUND") ?? [])
 
@@ -41,13 +40,6 @@ async function returnCard() {
     notice.value = `已登记归还，独立退款单 ${result.refund_no}；清卡任务 ${result.clear_task.task_no} 与退款不相互阻塞。`
     await load()
   } catch (cause) { error.value = cause instanceof Error ? cause.message : "归还失败" }
-}
-
-async function lockerCleaned() {
-  try {
-    await api.post(`/operations/lockers/${cleanLockerId.value}/cleaned`, { reason: "柜位已清理，可重新分配" })
-    await load()
-  } catch (cause) { error.value = cause instanceof Error ? cause.message : "释放柜位失败" }
 }
 
 onMounted(load)
@@ -81,7 +73,7 @@ onMounted(load)
     </div>
     <section class="panel"><div class="panel-head"><h2>柜位与设备任务</h2></div>
       <div class="split-lists">
-        <div class="simple-list"><div v-for="locker in data?.lockers" :key="locker.id" class="simple-row"><span>{{ locker.number }} 号柜</span><StatusBadge :status="locker.status" /><button v-if="locker.status === 'CLEANING'" class="mini-button" @click="cleanLockerId = locker.id; lockerCleaned()">清洁完成并释放</button></div></div>
+        <div class="simple-list"><div v-for="locker in data?.lockers" :key="locker.id" class="simple-row"><span>{{ locker.number }} 号柜</span><StatusBadge :status="locker.status" /></div></div>
         <div class="simple-list"><div v-for="task in data?.device_tasks.slice(0, 15)" :key="task.id" class="simple-row"><span>{{ task.task_type }}</span><StatusBadge :status="task.status" /><small>{{ task.raw_error || task.task_no }}</small></div></div>
       </div>
     </section>

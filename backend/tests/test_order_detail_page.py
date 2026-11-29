@@ -42,7 +42,7 @@ def test_recharge_detail_shows_actual_credit_and_no_vouchers(client, member_head
 def test_private_detail_by_id_preserves_booking_and_voucher_data(client, member_headers):
     visit = date.today() + timedelta(days=9)
     created = client.post("/api/v1/rooms/bookings", headers=member_headers, json={
-        "visit_date": str(visit), "slot_indices": [0], "expected_arrival_at": f"{visit}T10:00:00"}).json()
+        "visit_date": str(visit), "slot_indices": [0], "expected_arrival_at": f"{visit}T10:00:00", "contact_phone": "13800138000"}).json()
     pay(client, created["order_no"], member_headers)
     detail = client.get(f"/api/v1/orders/{created['id']}", headers=member_headers).json()
     assert detail["booking_id"] == created["booking_id"]

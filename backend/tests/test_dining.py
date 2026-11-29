@@ -116,3 +116,99 @@ def test_empty_or_inactive_room_cannot_create_food_order(db):
         DiningService.create_order(
             db, member_id=None, room_code=f"ROOM-{use.room.number}", items=[("menu-noodles", 1)]
         )
+
+
+def test_private_room_order_still_requires_room_code(db):
+    from app.core.errors import ApiError
+    from app.modules.dining.service import DiningService
+
+    make_member(db)
+    with pytest.raises(ApiError, match="require a room code"):
+        DiningService.create_order(db, member_id=None, room_code=None, items=[("menu-noodles", 1)])
+
+
+def test_public_restaurant_order_pays_and_queues_without_room_binding(db):
+    from app.modules.dining.models import FoodOrder, MenuItem
+    from app.modules.dining.service import DiningService
+    from app.modules.payments.service import PaymentService
+
+    make_member(db)
+    food, order = DiningService.create_order(
+        db, member_id=None, room_code=None, items=[("menu-noodles", 1)],
+        dining_scene="PUBLIC_RESTAURANT", fulfillment_target="到店取餐",
+    )
+    assert order.member_id is None
+    assert order.amount_cents == 3_800
+    assert food.dining_scene == "PUBLIC_RESTAURANT"
+    assert food.room_use_id is None and food.room_id is None
+    assert food.fulfillment_target == "到店取餐"
+
+    payment = PaymentService.create_payment(db, order.order_no, None, "WECHAT")
+    PaymentService.confirm_mock(db, payment.payment_no, member_id=None, mock_enabled=True)
+    db.commit()
+    assert food.fulfillment_status == "QUEUED"
+    assert db.get(FoodOrder, food.id).queued_at is not None
+    assert db.get(MenuItem, "menu-noodles").stock == 99
+
+
+def test_public_restaurant_order_rejects_room_code_and_inactive_merchant(db):
+    from app.core.errors import ApiError
+    from app.modules.dining.models import Merchant
+    from app.modules.dining.service import DiningService
+
+    make_member(db)
+    with pytest.raises(ApiError, match="must not carry a room code"):
+        DiningService.create_order(
+            db, member_id=None, room_code="ROOM-01", items=[("menu-noodles", 1)],
+            dining_scene="PUBLIC_RESTAURANT",
+        )
+    db.get(Merchant, "merchant-spring").active = False
+    db.flush()
+    with pytest.raises(ApiError, match="Merchant is not accepting orders"):
+        DiningService.create_order(
+            db, member_id=None, room_code=None, items=[("menu-noodles", 1)],
+            dining_scene="PUBLIC_RESTAURANT",
+        )
+
+
+def test_public_restaurant_guest_payment_flow_via_api(client, merchant_headers):
+    created = client.post("/api/v1/dining/orders", json={
+        "dining_scene": "PUBLIC_RESTAURANT", "fulfillment_target": "到店取餐",
+        "items": [{"menu_item_id": "menu-noodles", "quantity": 2}],
+    })
+    assert created.status_code == 201
+    body = created.json()
+    assert body["dining_scene"] == "PUBLIC_RESTAURANT"
+    assert body["room_number"] is None
+    assert body["location_label"] == "到店取餐"
+    order_no = body["order_no"]
+
+    payment = client.post(f"/api/v1/orders/{order_no}/payments", json={"method": "wechat"})
+    assert payment.status_code == 201
+    confirmed = client.post(f"/api/v1/payments/{payment.json()['payment_no']}/mock-confirm")
+    assert confirmed.status_code == 200
+    assert confirmed.json()["status"] == "success"
+
+    detail = client.get(f"/api/v1/dining/orders/{order_no}")
+    assert detail.status_code == 200
+    assert detail.json()["fulfillment_status"] == "QUEUED"
+
+    queue = client.get("/api/v1/operations/dining/orders", headers=merchant_headers)
+    assert queue.status_code == 200
+    entry = next(item for item in queue.json() if item["order_no"] == order_no)
+    assert entry["dining_scene"] == "PUBLIC_RESTAURANT"
+    assert entry["location_label"] == "到店取餐"
+
+
+def test_private_room_order_via_api_keeps_room_validation(client):
+    missing_room = client.post("/api/v1/dining/orders", json={
+        "dining_scene": "PRIVATE_ROOM", "items": [{"menu_item_id": "menu-noodles", "quantity": 1}],
+    })
+    assert missing_room.status_code == 422
+    assert missing_room.json()["code"] == "ROOM_CODE_REQUIRED"
+
+    created = client.post("/api/v1/dining/orders", json={
+        "room_code": "ROOM-17", "items": [{"menu_item_id": "menu-noodles", "quantity": 1}],
+    })
+    assert created.status_code == 409
+    assert created.json()["code"] == "ROOM_NOT_AVAILABLE"

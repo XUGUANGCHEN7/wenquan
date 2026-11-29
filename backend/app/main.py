@@ -39,9 +39,11 @@ def create_app() -> FastAPI:
         description="Phase-one API. Development payment and device adapters are simulations.",
         lifespan=lifespan,
     )
+    media_root = Path(settings.media_dir)
+    media_root.mkdir(parents=True, exist_ok=True)
     app.mount(
         "/media",
-        StaticFiles(directory=Path(__file__).resolve().parents[1] / "media"),
+        StaticFiles(directory=media_root),
         name="media",
     )
     app.add_middleware(

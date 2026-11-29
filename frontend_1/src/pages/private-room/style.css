@@ -33,6 +33,13 @@
 .booking-card { margin-top: 20rpx; padding: 0 22rpx; border-radius: 22rpx; background: #fff; }
 .booking-card picker > view { min-height: 96rpx; display: flex; align-items: center; gap: 18rpx; font-size: 25rpx; }
 .booking-card .label { flex: 1; color: #738176; }
+.contact-card { padding-bottom: 20rpx; }
+.contact-row { min-height: 96rpx; display: flex; align-items: center; gap: 20rpx; font-size: 25rpx; }
+.contact-row .label { flex: none; }
+.contact-required, .contact-error { color: #a64938; }
+.contact-input { flex: 1; min-width: 0; height: 72rpx; text-align: right; font-size: 25rpx; }
+.contact-hint, .contact-error { display: block; font-size: 21rpx; line-height: 1.6; }
+.contact-hint { color: #8b958d; }
 .booking-reminder { margin: 22rpx 0; color: #8b795c; font-size: 23rpx; line-height: 1.6; }
 .booking-reminder button { color: #246b61; background: #fff; font-size: 24rpx; }
 .private-bottom { position: fixed; z-index: 10; left: 20rpx; right: 20rpx; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 16rpx; padding: 24rpx 24rpx calc(24rpx + env(safe-area-inset-bottom)); border-radius: 38rpx 38rpx 0 0; box-shadow: 0 -4rpx 20rpx rgba(57,65,49,.06); background: #fff; }

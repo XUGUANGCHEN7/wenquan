@@ -11,6 +11,9 @@ export const api = {
   post<T>(path: string, body?: unknown): Promise<T> {
     return request<T>(path, { method: "POST", body, token: token() })
   },
+  put<T>(path: string, body?: unknown): Promise<T> {
+    return request<T>(path, { method: "PUT", body, token: token() })
+  },
   patch<T>(path: string, body?: unknown): Promise<T> {
     return request<T>(path, { method: "PATCH", body, token: token() })
   },

@@ -2,6 +2,7 @@
 import { computed, ref } from "vue"
 import { onLoad } from "@dcloudio/uni-app"
 import { request, payOrder, showError } from "../../utils/api"
+import { getToken } from "../../utils/session"
 import { formatMoney } from "../../utils/money"
 
 const products = ref([])
@@ -42,6 +43,11 @@ function changeCount(type, delta) {
 }
 
 function selectPayment(method) {
+  // 游客只能微信支付：余额属于登录会员，后端会拒绝未登录的余额支付。
+  if (method === "BALANCE" && !getToken()) {
+    uni.showToast({ title: "请先登录会员后使用余额支付", icon: "none" })
+    return
+  }
   paymentMethod.value = method
 }
 

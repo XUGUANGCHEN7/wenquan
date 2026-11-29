@@ -33,6 +33,11 @@ class VerificationRequest(BaseModel):
     actual_start: datetime | None = None
 
 
+class PrivateVerificationRequest(VerificationRequest):
+    room_id: str | None = Field(default=None, min_length=1, max_length=64)
+    actual_end: datetime | None = None
+
+
 class BatchVerificationRequest(BaseModel):
     order_no: str = Field(min_length=1, max_length=80)
     ticket_nos: list[Annotated[str, Field(min_length=1, max_length=80)]] = Field(min_length=1, max_length=40)
@@ -208,7 +213,7 @@ def admit_code(payload: VerificationRequest, request: Request, auth: DeskAuth,
 
 
 @router.post("/rooms/verify-code")
-def verify_private(payload: VerificationRequest, request: Request, auth: DeskAuth,
+def verify_private(payload: PrivateVerificationRequest, request: Request, auth: DeskAuth,
                    session: Session = Depends(get_db)):
     code = payload.code.strip()
     order = session.scalar(select(Order).where(Order.order_no == code, Order.order_type == "PRIVATE"))
@@ -218,6 +223,7 @@ def verify_private(payload: VerificationRequest, request: Request, auth: DeskAut
         raise ApiError(404, "PRIVATE_ORDER_NOT_FOUND", "私汤订单或预约不存在")
     session.get(Order, booking.order_id, with_for_update=True)
     booking = session.get(PrivateBooking, booking.id, with_for_update=True, populate_existing=True)
+    actual_start, actual_end = RoomService.verification_interval(booking, payload.actual_start, payload.actual_end, auth.role)
     existing = session.scalar(select(RoomUse).where(RoomUse.booking_id == booking.id))
     if existing:
         original = session.scalar(select(AuditEvent).where(
@@ -225,15 +231,20 @@ def verify_private(payload: VerificationRequest, request: Request, auth: DeskAut
             AuditEvent.request_id == payload.request_id))
         if original is None:
             raise ApiError(409, "PRIVATE_TICKET_ALREADY_USED", "该私汤票券已核销，不能重复核验")
+        if payload.room_id is not None and payload.room_id != existing.room_id:
+            raise ApiError(409, "PRIVATE_VERIFICATION_REQUEST_CONFLICT", "此请求已核销并绑定其他房间，请刷新所属订单")
+        if actual_end is not None and (actual_start != existing.actual_start_at or actual_end != existing.actual_end_at):
+            raise ApiError(409, "PRIVATE_VERIFICATION_REQUEST_CONFLICT", "此请求已按其他使用时间核销，请刷新所属订单")
         return {"booking_id": booking.id, "room_use_id": existing.id,
                 "room_number": existing.room.number, "status": existing.status,
                 "actual_end_at": existing.actual_end_at, "already_verified": True}
     paid_order = order or session.get(Order, booking.order_id)
     if booking.status != "CONFIRMED" or paid_order is None or paid_order.status != "PAID":
         raise ApiError(409, "PRIVATE_ORDER_NOT_CONFIRMED", "订单尚未支付确认，不能核验分房")
-    actual_start = payload.actual_start or utcnow()
+    actual_start = actual_start or utcnow()
     use = RoomService.assign_booking(session, booking.id, actual_start=actual_start, operator=auth.role,
-                                     reason=payload.reason, request_id=payload.request_id)
+                                     reason=payload.reason, request_id=payload.request_id, room_id=payload.room_id,
+                                     actual_end=actual_end)
     if use is None:
         session.commit()
         raise ApiError(409, "ASSIGNMENT_CONFLICT", "没有可覆盖完整使用与清洁区间的房间，请前台按规则处理")

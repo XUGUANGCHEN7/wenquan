@@ -35,7 +35,7 @@ def test_ticket_and_private_booking_api_uses_server_prices(client: TestClient, d
     assert len(slots["slots"]) == 5
     expected = datetime.combine(visit_date, time(9, 30)).isoformat()
     booking = client.post("/api/v1/rooms/bookings", headers=member_headers, json={
-        "visit_date": str(visit_date), "slot_indices": [0, 1], "expected_arrival_at": expected})
+        "visit_date": str(visit_date), "slot_indices": [0, 1], "expected_arrival_at": expected, "contact_phone": "13800138000"})
     assert booking.status_code == 201
     body = booking.json()
     assert body["amount_cents"] == 24_000

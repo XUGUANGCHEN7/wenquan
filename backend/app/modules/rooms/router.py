@@ -1,8 +1,9 @@
 from datetime import date, datetime, timedelta
+import re
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -24,11 +25,23 @@ class BookingRequest(BaseModel):
     visit_date: date
     slot_indices: list[int] = Field(min_length=1, max_length=5)
     expected_arrival_at: datetime
+    contact_phone: str = Field(min_length=7, max_length=24)
+
+    @field_validator("contact_phone", mode="before")
+    @classmethod
+    def validate_contact_phone(cls, value):
+        if not isinstance(value, str):
+            raise ValueError("请填写联系电话")
+        value = value.strip()
+        if not re.fullmatch(r"\+?[0-9][0-9 ()-]*[0-9]", value) or not 7 <= len(re.sub(r"[^0-9]", "", value)) <= 15:
+            raise ValueError("请填写有效的手机号或固定电话")
+        return value
 
 
 def booking_dict(booking: PrivateBooking, order: Order, room_use: RoomUse | None = None) -> dict:
     issued = order.status == "PAID" and booking.status in ("CONFIRMED", "IN_USE", "COMPLETED")
     return {**order_dict(order), "booking_id": booking.id, "visit_date": booking.visit_date,
+            "contact_phone": booking.contact_phone,
             "ticket_no": f"PV-{booking.id}" if issued else None,
             "voucher_status": ("USED" if booking.status in ("IN_USE", "COMPLETED") else "UNUSED") if issued else None,
             "slot_indices": booking.slot_indices, "expected_arrival_at": booking.expected_arrival_at,

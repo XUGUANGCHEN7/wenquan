@@ -6,7 +6,7 @@ from sqlalchemy import select
 from test_access import prepare, succeed_issue
 
 
-def test_frontdesk_room_assignment_and_cleaning_api(client: TestClient, db, frontdesk_headers):
+def test_frontdesk_room_assignment_and_finish_returns_free(client: TestClient, db, frontdesk_headers):
     from app.modules.rooms.service import RoomService
 
     visit_date = date.today() + timedelta(days=2)
@@ -21,18 +21,45 @@ def test_frontdesk_room_assignment_and_cleaning_api(client: TestClient, db, fron
 
     assigned = client.post(f"/api/v1/operations/rooms/bookings/{booking.id}/assign",
                            headers=frontdesk_headers,
-                           json={"actual_start": datetime.now().isoformat(), "reason": "arrival test"})
+                           json={"actual_start": datetime.now().isoformat(), "room_id": "room-03", "reason": "arrival test"})
     assert assigned.status_code == 200
     assert assigned.json()["room_number"]
     use_id = assigned.json()["room_use_id"]
     assert client.post(f"/api/v1/operations/rooms/uses/{use_id}/finish", headers=frontdesk_headers,
                        json={"reason": "test finished"}).status_code == 200
-    assert client.post(f"/api/v1/operations/rooms/uses/{use_id}/cleaning/start",
-                       headers=frontdesk_headers).status_code == 200
-    completed = client.post(f"/api/v1/operations/rooms/uses/{use_id}/cleaning/complete",
-                            headers=frontdesk_headers)
-    assert completed.status_code == 200
-    assert completed.json()["status"] == "COMPLETED"
+    board = client.get("/api/v1/operations/rooms/board", headers=frontdesk_headers).json()
+    room = next(row for row in board if row["number"] == assigned.json()["room_number"])
+    assert room["status"] == "FREE" and room["room_use_id"] is None
+    assert client.post(f"/api/v1/operations/rooms/uses/{use_id}/finish", headers=frontdesk_headers,
+                       json={"reason": "repeat finished"}).status_code == 200
+
+
+def test_finishing_old_use_does_not_release_maintenance_or_next_guest(client, db, frontdesk_headers):
+    from test_dining import activate_room
+    from app.modules.common import utcnow
+    from app.modules.rooms.models import RoomBlock
+    from app.modules.rooms.service import RoomService
+    booking, use = activate_room(db, "member-demo")
+    db.commit()
+    path = f"/api/v1/operations/rooms/uses/{use.id}/finish"
+    assert client.post(path, headers=frontdesk_headers, json={"reason": "结束"}).status_code == 200
+    db.expire_all()
+    next_booking, _ = RoomService.create_booking(db, member_id="member-demo", visit_date=booking.visit_date,
+                                                slot_indices=[0], expected_arrival_at=utcnow())
+    next_booking.status = "CONFIRMED"
+    next_use = RoomService.assign_booking(db, next_booking.id, actual_start=utcnow(), room_id=use.room_id,
+                                          operator="test", reason="下位客人", request_id="next-use")
+    db.commit()
+    assert client.post(path, headers=frontdesk_headers, json={"reason": "旧页面重复结束"}).status_code == 200
+    room = next(row for row in client.get("/api/v1/operations/rooms/board", headers=frontdesk_headers).json() if row["id"] == use.room_id)
+    assert room["status"] == "ACTIVE" and room["room_use_id"] == next_use.id
+    db.add(RoomBlock(id="still-maintained", room_id=use.room_id, start_at=utcnow() - timedelta(minutes=1),
+                     end_at=utcnow() + timedelta(hours=1), kind="MAINTENANCE", reason="维修"))
+    db.commit()
+    assert client.post(f"/api/v1/operations/rooms/uses/{next_use.id}/finish", headers=frontdesk_headers,
+                       json={"reason": "使用结束，维修继续"}).status_code == 200
+    room = next(row for row in client.get("/api/v1/operations/rooms/board", headers=frontdesk_headers).json() if row["id"] == use.room_id)
+    assert room["status"] == "MAINTENANCE"
 
 
 def test_unissued_paid_deposit_can_be_refunded_without_card_binding(client: TestClient, db, frontdesk_headers):

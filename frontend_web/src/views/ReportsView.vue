@@ -8,7 +8,7 @@ import DataState from "../components/DataState.vue"
 interface ReportSummary {
   period: string; period_start: string; period_end: string
   ticket_revenue_cents: number; private_revenue_cents: number; dining_revenue_cents: number
-  extension_revenue_cents: number; recharge_principal_cents: number
+  recharge_principal_cents: number
   recharge_gift_cents: number; unrefunded_deposit_cents: number; deposit_is_revenue: boolean
 }
 
@@ -44,7 +44,6 @@ onMounted(load)
         <article class="metric-card"><span>公共浴室票券收入</span><strong>{{ formatMoney(report.ticket_revenue_cents) }}</strong><small>已支付票券订单</small></article>
         <article class="metric-card"><span>私汤收入</span><strong>{{ formatMoney(report.private_revenue_cents) }}</strong><small>已支付私汤订单</small></article>
         <article class="metric-card"><span>点餐收入</span><strong>{{ formatMoney(report.dining_revenue_cents) }}</strong><small>已支付且可送达订单</small></article>
-        <article class="metric-card"><span>加钟收入</span><strong>{{ formatMoney(report.extension_revenue_cents) }}</strong><small>设备确认后计入</small></article>
       </div>
     </section>
     <section v-if="report" class="panel"><div class="panel-head"><h2>非收入财务</h2><span class="muted">充值与押金不是票款收入</span></div>

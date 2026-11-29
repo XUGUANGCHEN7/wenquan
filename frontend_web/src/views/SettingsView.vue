@@ -14,14 +14,13 @@ interface ConfigMeta { label: string; description: string; money: boolean }
 const configMeta: Record<string, ConfigMeta> = {
   private_slot_price_cents: { label: "私汤基础价", description: "一场 120 分钟私汤的基础价格，单位：元。", money: true },
   deposit_amount_cents: { label: "手牌押金", description: "每枚手牌单独收取的押金，具体金额待业务方确认，单位：元。", money: true },
-  extension_price_cents: { label: "加钟价格", description: "每办理一次加钟的收费价格，单位：元。", money: true },
-  extension_minutes: { label: "加钟时长", description: "每次加钟延长的时长，单位：分钟。", money: false },
   ticket_weekday_cents: { label: "工作日门票", description: "公共浴室工作日成人票价，单位：元。", money: true },
   ticket_weekend_cents: { label: "节假日成人票", description: "周六、周日及后台配置节假日适用，单位：元。", money: true },
   ticket_weekday_child_cents: { label: "工作日儿童票", description: "非节假日的周一至周五适用，单位：元。", money: true },
   ticket_holiday_child_cents: { label: "节假日儿童票", description: "周六、周日及后台配置节假日适用，单位：元。", money: true },
   ticket_child_cents: { label: "旧版日期订单儿童票", description: "兼容原按日期购票；新票种使用各自儿童票价，单位：元。", money: true },
 }
+const hiddenConfigKeys = new Set(["extension_price_cents", "extension_minutes"])
 const configs = ref<Config[]>([])
 const configDrafts = ref<Record<string, string>>({})
 const activities = ref<Activity[]>([])
@@ -73,7 +72,7 @@ async function load() {
       api.get<BusinessHours>("/catalog/business-hours"),
     ])
     businessHours.value = hoursData
-    configs.value = configsData.filter((item) => !item.key.startsWith("business_")); activities.value = activitiesData; menu.value = menuData; syncConfigDrafts()
+    configs.value = configsData.filter((item) => !item.key.startsWith("business_") && !hiddenConfigKeys.has(item.key)); activities.value = activitiesData; menu.value = menuData; syncConfigDrafts()
     if (!menuItemId.value && menu.value.length) selectMenu(menu.value[0].id)
   } catch (cause) { error.value = cause instanceof Error ? cause.message : "配置读取失败" }
   finally { loading.value = false }

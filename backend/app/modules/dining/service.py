@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
 from app.modules.common import new_business_no, new_id, utcnow
-from app.modules.dining.models import FoodOrder, FoodOrderItem, MenuItem, Merchant, RoomQrCode
+from app.modules.dining.models import DiningPickupNumber, FoodOrder, FoodOrderItem, MenuItem, Merchant, RoomQrCode
 from app.modules.payments.models import Order
 from app.modules.rooms.models import RoomUse
 
@@ -18,18 +18,29 @@ class DiningService:
         return None
 
     @staticmethod
-    def create_order(session: Session, *, member_id: str | None, room_code: str,
-                     items: list[tuple[str, int]]) -> tuple[FoodOrder, Order]:
-        qr = session.scalar(select(RoomQrCode).where(RoomQrCode.code == room_code.upper()))
-        if qr is None or not qr.active:
-            raise ApiError(404, "ROOM_CODE_INVALID", "Room code is invalid or disabled")
-        now = utcnow()
-        use = session.scalar(select(RoomUse).where(
-            RoomUse.room_id == qr.room_id, RoomUse.status == "ACTIVE",
-            RoomUse.actual_start_at <= now, RoomUse.actual_end_at > now,
-        ).order_by(RoomUse.actual_start_at.desc()).limit(1))
-        if use is None:
-            raise ApiError(409, "ROOM_NOT_AVAILABLE", "Room is not available for new dining orders")
+    def create_order(session: Session, *, member_id: str | None, room_code: str | None,
+                     items: list[tuple[str, int]], dining_scene: str = "PRIVATE_ROOM",
+                     fulfillment_target: str | None = None, utensils: int | None = None) -> tuple[FoodOrder, Order]:
+        if utensils is not None and (type(utensils) is not int or not 0 <= utensils <= 10):
+            raise ApiError(422, "UTENSILS_INVALID", "Utensils must be an integer from 0 to 10")
+        if dining_scene not in ("PRIVATE_ROOM", "PUBLIC_RESTAURANT"):
+            raise ApiError(422, "DINING_SCENE_INVALID", "Unsupported dining scene")
+        use = None
+        if dining_scene == "PRIVATE_ROOM":
+            if not room_code or len(room_code.strip()) < 2:
+                raise ApiError(422, "ROOM_CODE_REQUIRED", "Private room orders require a room code")
+            qr = session.scalar(select(RoomQrCode).where(RoomQrCode.code == room_code.upper()))
+            if qr is None or not qr.active:
+                raise ApiError(404, "ROOM_CODE_INVALID", "Room code is invalid or disabled")
+            now = utcnow()
+            use = session.scalar(select(RoomUse).where(
+                RoomUse.room_id == qr.room_id, RoomUse.status == "ACTIVE",
+                RoomUse.actual_start_at <= now, RoomUse.actual_end_at > now,
+            ).order_by(RoomUse.actual_start_at.desc()).limit(1))
+            if use is None:
+                raise ApiError(409, "ROOM_NOT_AVAILABLE", "Room is not available for new dining orders")
+        elif room_code:
+            raise ApiError(422, "SCENE_CONFLICT", "Public restaurant orders must not carry a room code")
         if not items or any(quantity <= 0 or quantity > 50 for _, quantity in items):
             raise ApiError(422, "CART_INVALID", "Cart must contain positive item quantities")
         item_ids = [item_id for item_id, _ in items]
@@ -47,10 +58,19 @@ class DiningService:
         if active_merchants != merchant_ids:
             raise ApiError(409, "MERCHANT_UNAVAILABLE", "Merchant is not accepting orders")
         amount = sum(records[item_id].price_cents * quantity for item_id, quantity in items)
+        pickup = DiningPickupNumber()
+        session.add(pickup)
+        session.flush()
         order = Order(id=new_id("ord"), order_no=new_business_no("FD"), member_id=member_id,
                       order_type="FOOD", amount_cents=amount)
-        food = FoodOrder(id=new_id("foo"), order_id=order.id, room_use_id=use.id,
-                         room_id=use.room_id, merchant_id=records[items[0][0]].merchant_id)
+        food = FoodOrder(id=new_id("foo"), order_id=order.id,
+                         pickup_number=pickup.id,
+                         utensils=(2 if utensils is None else utensils) if dining_scene == "PRIVATE_ROOM" else None,
+                         room_use_id=use.id if use else None,
+                         room_id=use.room_id if use else None,
+                         merchant_id=records[items[0][0]].merchant_id,
+                         dining_scene=dining_scene,
+                         fulfillment_target=(fulfillment_target or "").strip() or None)
         order.business_id = food.id
         session.add_all([order, food])
         session.flush()
@@ -72,12 +92,14 @@ class DiningService:
             return "PAID"
         if food.fulfillment_status == "EXCEPTION":
             return "EXCEPTION"
-        use = DiningService._deliverable_use(session, food.room_use_id)
-        if use is None:
-            food.fulfillment_status = "EXCEPTION"
-            food.exception_reason = "Original room use is no longer deliverable"
-            session.flush()
-            return "EXCEPTION"
+        if food.dining_scene == "PRIVATE_ROOM":
+            use = DiningService._deliverable_use(session, food.room_use_id)
+            if use is None:
+                food.fulfillment_status = "EXCEPTION"
+                food.exception_reason = "Original room use is no longer deliverable"
+                session.flush()
+                return "EXCEPTION"
+        # 公共餐厅订单不依赖房间使用状态；只要商家仍可接单、菜品仍可售即视为可履约。
         for line in food.items:
             item = session.get(MenuItem, line.menu_item_id, with_for_update=True)
             if item is None or not item.available or (item.stock is not None and item.stock < line.quantity):

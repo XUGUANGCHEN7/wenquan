@@ -2,6 +2,7 @@
 import { computed, ref } from "vue"
 import { onLoad } from "@dcloudio/uni-app"
 import { request, payOrder, showError } from "../../utils/api"
+import { getToken } from "../../utils/session"
 import { formatMoney } from "../../utils/money"
 import { orderDetailUrl } from "../orders/navigation"
 
@@ -12,6 +13,9 @@ const slots = ref([])
 const selected = ref([])
 const unitPrice = ref(0)
 const expectedArrival = ref("10:00")
+const contactPhone = ref("")
+const contactPhoneValid = computed(() => /^\+?[0-9][0-9 ()-]*[0-9]$/.test(contactPhone.value.trim())
+  && contactPhone.value.trim().length <= 24 && /^[0-9]{7,15}$/.test(contactPhone.value.replace(/[^0-9]/g, "")))
 const paymentMethod = ref("WECHAT")
 const loading = ref(true)
 const datesLoading = ref(true)
@@ -31,7 +35,7 @@ const selectionSummary = computed(() => {
   const picked = selected.value.map(index => slots.value[index])
   return `${selectedDate.value.slice(5).replace("-", "/")} ${picked.length ? picked[0].start + "—" + picked[picked.length - 1].end + " · " + picked.length + "场" : "请选择场次"}`
 })
-const canSubmit = computed(() => !creationUncertain.value && !!selectedDate.value && selected.value.length > 0 && !loading.value && !quoting.value && !submitting.value && quote.value?.available > 0)
+const canSubmit = computed(() => contactPhoneValid.value && !creationUncertain.value && !!selectedDate.value && selected.value.length > 0 && !loading.value && !quoting.value && !submitting.value && quote.value?.available > 0)
 
 onLoad(loadDates)
 async function loadDates() {
@@ -110,7 +114,14 @@ async function selectSlot(index) {
 function selectArrival(event) {
   if (!submitting.value && !pendingBooking.value) expectedArrival.value = event.detail.value
 }
-function selectPayment(method) { if (!submitting.value) paymentMethod.value = method }
+function selectPayment(method) {
+  // 游客只能微信支付：余额属于登录会员，后端会拒绝未登录的余额支付。
+  if (method === "BALANCE" && !getToken()) {
+    uni.showToast({ title: "请先登录会员后使用余额支付", icon: "none" })
+    return
+  }
+  if (!submitting.value) paymentMethod.value = method
+}
 function showNotice() {
   uni.showModal({ title: "预约须知", content: "预约时不选择具体房号，到店后由前台分房。先后点选起止场次可选择连续区间，连续预约仅末场清洁；库存以服务端对同一房间完整使用及清洁区间的校验为准。待支付预占保留15分钟，实际使用从前台分房起算。晚到冲突由前台处理，取消与退款按现有业务规则执行。", showCancel: false })
 }
@@ -126,7 +137,7 @@ async function submit() {
       try { pendingBooking.value = await request("/rooms/bookings", {
         method: "POST",
         data: { visit_date: selectedDate.value, slot_indices: selected.value.map(index => slots.value[index].slot_index),
-          expected_arrival_at: `${selectedDate.value}T${expectedArrival.value}:00` },
+          expected_arrival_at: `${selectedDate.value}T${expectedArrival.value}:00`, contact_phone: contactPhone.value.trim() },
       }) } catch (error) {
         if (!error.code || error.code === "HTTP_ERROR") creationUncertain.value = true
         throw error
@@ -180,6 +191,13 @@ async function submit() {
     </view>
     <view class="booking-card arrival-card">
       <picker mode="time" :value="expectedArrival" :disabled="submitting || !!pendingBooking" @change="selectArrival"><view><text class="label">预计到店时间</text><text>{{ expectedArrival }}</text><text>›</text></view></picker>
+    </view>
+    <view class="booking-card contact-card">
+      <view class="contact-row"><text class="label">联系电话<text class="contact-required"> *</text></text>
+        <input v-model="contactPhone" class="contact-input" type="text" maxlength="24" :disabled="submitting || !!pendingBooking" placeholder="请输入手机号或固定电话" aria-label="联系电话" />
+      </view>
+      <text v-if="contactPhone && !contactPhoneValid" class="contact-error">请填写有效的手机号或固定电话</text>
+      <text v-else class="contact-hint">用于本次预约联系，请确认号码可接通</text>
     </view>
     <view class="form-section private-payment">
       <view class="step-head">

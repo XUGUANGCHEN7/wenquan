@@ -5,11 +5,18 @@ import { parse, compileScript } from "@vue/compiler-sfc"
 import { transformSync } from "esbuild"
 import * as vue from "vue"
 import * as money from "../src/utils/money.js"
+import * as session from "../src/utils/session.js"
 
 test("public purchase loads all server prices and submits the selected day type without a visit date", async () => {
   let load
   const sent = [], paid = []
-  globalThis.uni = { showModal() {}, showToast() {} }
+  const store = new Map()
+  globalThis.uni = {
+    showModal() {}, showToast() {},
+    getStorageSync: key => store.get(key),
+    setStorageSync: (key, value) => store.set(key, value),
+    removeStorageSync: key => store.delete(key),
+  }
   const api = { request: async (path, options) => {
     if (path === "/catalog/ticket-products") return [
       { day_type: "WEEKDAY", adult_cents: 3100, child_cents: 1700 },
@@ -21,7 +28,7 @@ test("public purchase loads all server prices and submits the selected day type 
   const { descriptor } = parse(fs.readFileSync(new URL("../src/pages/tickets/index.vue", import.meta.url), "utf8"))
   const module = { exports: {} }
   const code = transformSync(compileScript(descriptor, { id: "purchase" }).content, { loader: "js", format: "cjs" }).code
-  new Function("require", "module", "exports", code)(name => name === "vue" ? vue : name === "@dcloudio/uni-app" ? { onLoad: fn => { load = fn } } : name.endsWith("/api") ? api : money, module, module.exports)
+  new Function("require", "module", "exports", code)(name => name === "vue" ? vue : name === "@dcloudio/uni-app" ? { onLoad: fn => { load = fn } } : name.endsWith("/api") ? api : name.endsWith("/session") ? session : money, module, module.exports)
   const state = module.exports.default.setup({}, { expose() {} })
   await load()
   assert.equal(state.total.value, "31.00")
@@ -31,6 +38,10 @@ test("public purchase loads all server prices and submits the selected day type 
   await state.submit()
   assert.deepEqual(sent, [{ day_type: "HOLIDAY", adult_count: 1, child_count: 1 }])
   assert.deepEqual(paid, [["NEW-ORDER", "WECHAT"]])
+  state.selectPayment("BALANCE")
+  assert.equal(state.paymentMethod.value, "WECHAT")
+  store.set("member_token", "real-token")
+  store.set("member_expires_at", Date.now() + 600000)
   state.selectPayment("BALANCE")
   assert.equal(state.paymentMethod.value, "BALANCE")
   await state.submit()

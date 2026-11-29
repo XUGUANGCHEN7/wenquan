@@ -34,6 +34,10 @@ coverage/
 *.out
 tmp/
 
+# Local command artifacts (the image already exists under backend/media/uploads)
+/NULL
+/frontend_2/$($h.Line.Substring(0
+
 # Editors and OS
 .DS_Store
 Thumbs.db

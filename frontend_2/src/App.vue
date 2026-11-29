@@ -1,7 +1,7 @@
 <script>
 export default {
   onLaunch() {
-    console.log("私汤点餐 uni-app 启动")
+    console.log("[dining-build: merchant-carts-v2] 点餐小程序启动")
   },
 }
 </script>

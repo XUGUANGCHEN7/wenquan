@@ -85,6 +85,7 @@ async function submitRefund() {
 
       <view v-if="order.order_type === 'PRIVATE'" class="detail-panel">
         <text class="detail-section-title">预约信息</text>
+        <view class="detail-info-row"><text>预留电话</text><text>{{ order.contact_phone || '未预留' }}</text></view>
         <view v-if="order.visit_date" class="detail-info-row"><text>预约日期</text><text>{{ order.visit_date }}</text></view>
         <view v-if="order.start_at" class="detail-info-row"><text>预约开始</text><text>{{ slotText(order.start_at) }}</text></view>
         <view v-if="order.end_at" class="detail-info-row"><text>预约结束</text><text>{{ slotText(order.end_at) }}</text></view>

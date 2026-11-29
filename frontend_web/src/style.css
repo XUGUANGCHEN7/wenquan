@@ -93,7 +93,7 @@ textarea { resize: vertical; }
 .room-chip strong { font: 17px Georgia, serif; }
 .room-chip span { color: var(--muted); font-size: 9px; }
 .room-chip[data-status="PENDING_CLEANING"], .room-chip[data-status="CLEANING"] { background: #f8efe0; }
-.room-chip[data-status="MAINTENANCE"] { background: #f8e8e3; }
+.room-chip[data-status="ACTIVE"], .room-chip[data-status="IN_USE"], .room-chip[data-status="MAINTENANCE"] { background: #f8e8e3; }
 .operator-tag { padding: 4px 9px; border: 1px solid var(--line); border-radius: 10px; font-size: 10px !important; text-transform: uppercase; }
 .result-row { padding: 13px 0; display: flex; align-items: flex-start; gap: 11px; border-bottom: 1px solid var(--line); }
 .result-dot { width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: var(--danger); }
@@ -155,7 +155,12 @@ td { padding: 12px 8px; border-bottom: 1px solid #eee9dd; }
 .role-action { margin-top: auto; color: var(--green-dark); font-size: 11px; font-weight: 650; }
 .login-foot { margin-top: 25px; color: #8a928d; font-size: 10px; line-height: 1.6; }
 .menu-thumb { width: 46px; height: 46px; flex: none; object-fit: cover; border: 1px solid var(--line); border-radius: 9px; background: #f3efe6; }
-.menu-thumb.form-thumb { width: 100%; height: 150px; margin: 10px 0; }
+.menu-thumb.form-thumb { width: 90px; height: 90px; margin: 10px 0; }
+.menu-thumb.form-thumb.merchant-image-preview { width: 100px; height: 100px; object-fit: cover; }
+.upload-field { display: flex; flex-direction: column; gap: 6px; }
+.upload-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.upload-row input { flex: 1; min-width: 180px; }
+.upload-button { position: relative; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .verify-panel { margin: 0 34px 18px; }
 .verify-result { margin-top: 16px; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 8px 18px; border: 1px solid #cfe0d9; border-radius: 10px; color: var(--green-dark); background: #f4faf7; font-size: 12px; }
 .nav-group { margin: 14px 10px 4px; color: #9fb8b0; font-size: 9px; letter-spacing: .14em; text-transform: uppercase; }

@@ -1,21 +1,27 @@
 from datetime import date, datetime
+from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.auth import AuthContext, Role, require_roles
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import ApiError
 from app.modules.audit import audit
 from app.modules.catalog.models import BusinessConfig, RechargeActivity, RechargeActivityWindow, TicketPriceRule
 from app.modules.common import new_id, utcnow
 from app.modules.dining.models import FoodOrder, FoodOrderItem, MenuItem, Merchant, RoomQrCode
+from app.modules.dining.catalog import merchant_description
 
 router = APIRouter(prefix="/api/v1/admin", tags=["administration"])
 AdminAuth = Annotated[AuthContext, Depends(require_roles(Role.ADMIN))]
+
+MAX_UPLOAD_BYTES = 2 * 1024 * 1024
+IMAGE_SIGNATURES = {"jpg": b"\xff\xd8\xff", "png": b"\x89PNG\r\n\x1a\n"}
 
 
 class PriceRequest(BaseModel):
@@ -80,7 +86,9 @@ class MenuItemRequest(BaseModel):
 
 class MerchantPayload(BaseModel):
     name: str = Field(min_length=1, max_length=100)
+    description: str = Field(default="", max_length=100)
     active: bool = True
+    image_url: str = Field(default="", max_length=500)
 
 
 class MenuItemPayload(BaseModel):
@@ -94,6 +102,14 @@ class MenuItemPayload(BaseModel):
     available: bool = True
 
 
+class MenuOrderPayload(BaseModel):
+    item_ids: list[str]
+
+
+class MerchantOrderPayload(BaseModel):
+    merchant_ids: list[str]
+
+
 class RoomCodeRequest(BaseModel):
     active: bool
     reprint: bool = False
@@ -105,12 +121,53 @@ def configs(auth: AdminAuth, session: Session = Depends(get_db)):
     return [{"key": item.key, "value": item.value, "description": item.description} for item in records]
 
 
+@router.post("/media", status_code=201)
+def upload_media(file: UploadFile, request: Request, auth: AdminAuth,
+                 session: Session = Depends(get_db)):
+    # 只信任文件头魔数，忽略客户端文件名；服务端随机命名，防路径穿越与覆盖。
+    data = file.file.read(MAX_UPLOAD_BYTES + 1)
+    extension = next((name for name, magic in IMAGE_SIGNATURES.items() if data.startswith(magic)), None)
+    if extension is None:
+        raise ApiError(415, "MEDIA_INVALID", "仅支持 JPG 或 PNG 图片")
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise ApiError(413, "MEDIA_TOO_LARGE", "图片不能超过 2MB")
+    uploads = Path(get_settings().media_dir) / "uploads"
+    uploads.mkdir(parents=True, exist_ok=True)
+    filename = f"{new_id('img')}.{extension}"
+    (uploads / filename).write_bytes(data)
+    audit(session, actor=auth.role, action="MEDIA_UPLOADED", entity_type="media_file",
+          entity_id=filename, before=None, after=f"{len(data)}:{extension}",
+          reason="管理员上传图片", request_id=request.state.request_id)
+    session.commit()
+    return {"url": f"/media/uploads/{filename}"}
+
+
 @router.get("/merchants")
 def merchants(auth: AdminAuth, session: Session = Depends(get_db)):
-    records = session.scalars(select(Merchant).order_by(Merchant.name, Merchant.id)).all()
-    return [{"id": item.id, "name": item.name, "active": item.active,
+    records = session.scalars(select(Merchant).order_by(Merchant.sort_order, Merchant.name, Merchant.id)).all()
+    return [{"id": item.id, "name": item.name, "image_url": item.image_url, "active": item.active,
+             "description": merchant_description(item), "sort_order": item.sort_order,
              "item_count": len(session.scalars(select(MenuItem.id).where(MenuItem.merchant_id == item.id)).all())}
             for item in records]
+
+
+@router.put("/merchants/order")
+def reorder_merchants(payload: MerchantOrderPayload, request: Request, auth: AdminAuth,
+                      session: Session = Depends(get_db)):
+    records = session.scalars(select(Merchant).order_by(Merchant.sort_order, Merchant.name, Merchant.id)
+                              .with_for_update()).all()
+    ids = payload.merchant_ids
+    if len(ids) != len(set(ids)) or set(ids) != {item.id for item in records}:
+        raise ApiError(409, "MERCHANT_ORDER_STALE", "商家列表已变化，请刷新后重新排序")
+    previous = [item.id for item in records]
+    positions = {merchant_id: index for index, merchant_id in enumerate(ids)}
+    for item in records:
+        item.sort_order = positions[item.id]
+    audit(session, actor=auth.role, action="MERCHANT_ORDER_UPDATED", entity_type="merchant_list",
+          entity_id="all", before=None, after=None,
+          reason=f"管理员调整商家顺序：{previous!r} -> {ids!r}", request_id=request.state.request_id)
+    session.commit()
+    return {"merchant_ids": ids}
 
 
 @router.post("/merchants", status_code=201)
@@ -119,13 +176,18 @@ def create_merchant(payload: MerchantPayload, request: Request, auth: AdminAuth,
     name = payload.name.strip()
     if not name:
         raise ApiError(422, "MERCHANT_NAME_REQUIRED", "商家名称不能为空")
-    merchant = Merchant(id=new_id("merchant"), name=name, active=payload.active)
+    image_url = payload.image_url.strip() or None
+    last_position = session.scalar(select(func.max(Merchant.sort_order)))
+    merchant = Merchant(id=new_id("merchant"), name=name, active=payload.active, image_url=image_url,
+                        description=payload.description.strip() or None,
+                        sort_order=(last_position + 1) if last_position is not None else 0)
     session.add(merchant)
     audit(session, actor=auth.role, action="MERCHANT_CREATED", entity_type="merchant",
-          entity_id=merchant.id, before=None, after=f"{merchant.name}:{merchant.active}",
-          reason="管理员新增商家", request_id=request.state.request_id)
+          entity_id=merchant.id, before=None, after=f"{merchant.name}:{merchant.active}:{image_url or '-'}",
+          reason=f"管理员新增商家；副标题：{merchant.description or ''}", request_id=request.state.request_id)
     session.commit()
-    return {"id": merchant.id, "name": merchant.name, "active": merchant.active, "item_count": 0}
+    return {"id": merchant.id, "name": merchant.name, "active": merchant.active,
+            "image_url": merchant.image_url, "description": merchant_description(merchant), "item_count": 0}
 
 
 @router.patch("/merchants/{merchant_id}")
@@ -137,14 +199,20 @@ def update_merchant(merchant_id: str, payload: MerchantPayload, request: Request
     name = payload.name.strip()
     if not name:
         raise ApiError(422, "MERCHANT_NAME_REQUIRED", "商家名称不能为空")
-    before = f"{merchant.name}:{merchant.active}"
+    before = f"{merchant.name}:{merchant.active}:{merchant.image_url or '-'}"
+    previous_description = merchant.description or ""
     merchant.name = name
     merchant.active = payload.active
+    merchant.image_url = payload.image_url.strip() or None
+    if "description" in payload.model_fields_set:
+        merchant.description = payload.description.strip() or None
     audit(session, actor=auth.role, action="MERCHANT_UPDATED", entity_type="merchant",
-          entity_id=merchant.id, before=before, after=f"{merchant.name}:{merchant.active}",
-          reason="管理员修改商家", request_id=request.state.request_id)
+          entity_id=merchant.id, before=before,
+          after=f"{merchant.name}:{merchant.active}:{merchant.image_url or '-'}",
+          reason=f"管理员修改商家；副标题：{previous_description!r} -> {merchant.description or ''!r}", request_id=request.state.request_id)
     session.commit()
-    return {"id": merchant.id, "name": merchant.name, "active": merchant.active}
+    return {"id": merchant.id, "name": merchant.name, "active": merchant.active,
+            "image_url": merchant.image_url, "description": merchant_description(merchant)}
 
 
 @router.delete("/merchants/{merchant_id}")
@@ -169,26 +237,51 @@ def delete_merchant(merchant_id: str, request: Request, auth: AdminAuth,
 @router.get("/menu-items")
 def menu_items(auth: AdminAuth, session: Session = Depends(get_db)):
     records = session.execute(select(MenuItem, Merchant).join(
-        Merchant, MenuItem.merchant_id == Merchant.id).order_by(Merchant.name, MenuItem.category, MenuItem.name)).all()
+        Merchant, MenuItem.merchant_id == Merchant.id).order_by(Merchant.name, Merchant.id, MenuItem.sort_order, MenuItem.category, MenuItem.name, MenuItem.id)).all()
     return [{"id": item.id, "merchant_id": item.merchant_id, "merchant_name": merchant.name,
              "merchant_active": merchant.active, "name": item.name, "description": item.description,
              "category": item.category, "image_url": item.image_url, "price_cents": item.price_cents,
-             "stock": item.stock, "available": item.available} for item, merchant in records]
+             "stock": item.stock, "available": item.available, "sort_order": item.sort_order} for item, merchant in records]
+
+
+@router.put("/merchants/{merchant_id}/menu-order")
+def reorder_menu(merchant_id: str, payload: MenuOrderPayload, request: Request, auth: AdminAuth,
+                 session: Session = Depends(get_db)):
+    merchant = session.get(Merchant, merchant_id, with_for_update=True)
+    if merchant is None:
+        raise ApiError(404, "MERCHANT_NOT_FOUND", "商家不存在")
+    items = session.scalars(select(MenuItem).where(MenuItem.merchant_id == merchant_id)
+                            .order_by(MenuItem.sort_order, MenuItem.category, MenuItem.name, MenuItem.id)
+                            .with_for_update()).all()
+    ids = payload.item_ids
+    if len(ids) != len(set(ids)) or set(ids) != {item.id for item in items}:
+        raise ApiError(409, "MENU_ORDER_STALE", "商品列表已变化，请刷新后重新排序")
+    previous = [item.id for item in items]
+    positions = {item_id: index for index, item_id in enumerate(ids)}
+    for item in items:
+        item.sort_order = positions[item.id]
+    audit(session, actor=auth.role, action="MENU_ORDER_UPDATED", entity_type="merchant",
+          entity_id=merchant_id, before=None, after=None,
+          reason=f"管理员调整商品顺序：{previous!r} -> {ids!r}", request_id=request.state.request_id)
+    session.commit()
+    return {"merchant_id": merchant_id, "item_ids": ids}
 
 
 @router.post("/menu-items", status_code=201)
 def create_menu_item(payload: MenuItemPayload, request: Request, auth: AdminAuth,
                      session: Session = Depends(get_db)):
-    merchant = session.get(Merchant, payload.merchant_id)
+    merchant = session.get(Merchant, payload.merchant_id, with_for_update=True)
     if merchant is None:
         raise ApiError(404, "MERCHANT_NOT_FOUND", "商家不存在")
     name, category = payload.name.strip(), payload.category.strip()
     if not name or not category:
         raise ApiError(422, "MENU_ITEM_FIELDS_REQUIRED", "商品名称和分类不能为空")
+    last_position = session.scalar(select(func.max(MenuItem.sort_order)).where(MenuItem.merchant_id == merchant.id))
     item = MenuItem(id=new_id("menu"), merchant_id=merchant.id, name=name,
                     description=payload.description, category=category,
                     image_url=payload.image_url, price_cents=payload.price_cents,
-                    stock=payload.stock, available=payload.available)
+                    stock=payload.stock, available=payload.available,
+                    sort_order=(last_position + 1) if last_position is not None else 0)
     session.add(item)
     audit(session, actor=auth.role, action="MENU_ITEM_CREATED", entity_type="menu_item",
           entity_id=item.id, before=None, after=f"{item.name}:{item.price_cents}",
@@ -212,6 +305,9 @@ def update_menu_item_full(item_id: str, payload: MenuItemPayload, request: Reque
     if not name or not category:
         raise ApiError(422, "MENU_ITEM_FIELDS_REQUIRED", "商品名称和分类不能为空")
     before = f"{item.name}:{item.price_cents}:{item.available}"
+    if item.merchant_id != merchant.id:
+        last_position = session.scalar(select(func.max(MenuItem.sort_order)).where(MenuItem.merchant_id == merchant.id))
+        item.sort_order = (last_position + 1) if last_position is not None else 0
     item.merchant_id = merchant.id
     item.name = name
     item.description = payload.description

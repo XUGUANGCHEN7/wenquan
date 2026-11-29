@@ -1,12 +1,14 @@
 import config from "../config.js"
+import { clearSession, getToken, saveSession } from "./session.js"
 
 export function request(path, { method = "GET", data, auth = true } = {}) {
-  const token = uni.getStorageSync("dining_member_token")
+  const token = auth ? getToken() : ""
   return new Promise((resolve, reject) => {
     uni.request({
       url: `${config.apiBase}${path}`,
       method,
       data,
+      timeout: 12000,
       header: {
         "Content-Type": "application/json",
         ...(auth && token ? { Authorization: `Bearer ${token}` } : {}),
@@ -17,8 +19,11 @@ export function request(path, { method = "GET", data, auth = true } = {}) {
           return
         }
         const body = response.data || {}
+        if (auth && token && token === getToken() && (response.statusCode === 401 || body.code === "MEMBER_DISABLED")) {
+          clearSession()
+        }
         const error = new Error(body.message || `请求失败（${response.statusCode}）`)
-        error.code = body.code || "HTTP_ERROR"
+        error.code = body.code || (response.statusCode === 401 ? "AUTH_INVALID" : "HTTP_ERROR")
         reject(error)
       },
       fail(error) {
@@ -31,7 +36,7 @@ export function request(path, { method = "GET", data, auth = true } = {}) {
 export async function loginMember() {
   if (!config.development) throw new Error("正式会员身份核验适配器尚未配置")
   const result = await request("/auth/dev", { method: "POST", data: { role: "member" }, auth: false })
-  uni.setStorageSync("dining_member_token", result.access_token)
+  saveSession(result)
   return result
 }
 

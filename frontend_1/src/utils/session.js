@@ -4,7 +4,13 @@ const protectedPages = new Set([
   '/pages/orders/detail', '/pages/wallet/transactions',
   '/pages/member-service/index',
 ])
-const guestPages = new Set(['/pages/home/index', '/pages/mine/index', '/pages/login/index', '/pages/account-info/index', '/pages/member-service/index'])
+// 游客可浏览：门票/私汤房支持本人微信支付（余额支付在页面内要求登录），
+// 订单页自带游客空态，不能被守卫弹回登录页。
+const guestPages = new Set([
+  '/pages/home/index', '/pages/mine/index', '/pages/login/index', '/pages/account-info/index',
+  '/pages/member-service/index', '/pages/tickets/index', '/pages/private-room/index',
+  '/pages/orders/index',
+])
 const tabs = new Set(['/pages/home/index', '/pages/orders/index', '/pages/mine/index'])
 let redirecting = false
 

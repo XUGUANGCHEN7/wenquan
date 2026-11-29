@@ -12,7 +12,20 @@ const loading = ref(true)
 const error = ref("")
 const reason = ref("商家按标准流程接单并更新状态")
 const next: Record<string, string> = { QUEUED: "ACCEPTED", ACCEPTED: "PREPARING", PREPARING: "DELIVERED" }
-const actionText: Record<string, string> = { QUEUED: "接单", ACCEPTED: "开始制作", PREPARING: "确认送达" }
+const sceneText: Record<string, Record<string, string>> = {
+  PRIVATE_ROOM: { QUEUED: "接单", ACCEPTED: "开始制作", PREPARING: "确认送达" },
+  PUBLIC_RESTAURANT: { QUEUED: "接单", ACCEPTED: "开始制作", PREPARING: "确认取餐" },
+}
+
+function sceneLabel(order: FoodOrder): string {
+  return order.dining_scene === "PUBLIC_RESTAURANT"
+    ? (order.location_label || "公共餐厅 · 到店取餐")
+    : `${order.room_number} 号房`
+}
+
+function sceneAction(order: FoodOrder): string | undefined {
+  return (sceneText[order.dining_scene] || sceneText.PRIVATE_ROOM)[order.fulfillment_status]
+}
 
 async function load() {
   loading.value = true; error.value = ""
@@ -34,15 +47,16 @@ onMounted(load)
 </script>
 
 <template>
-  <PageHeader eyebrow="PAID & DELIVERABLE ONLY" title="商家出餐队列" description="只有支付确认且原 room_use_id 仍可送达的订单才进入队列；异常订单不会静默出现在待接单中。" />
+  <PageHeader eyebrow="PAID & DELIVERABLE ONLY" title="商家出餐队列" description="只有支付确认且当前场景仍可履约的订单才进入队列；私汤房订单校验原使用记录，公共餐厅订单不绑定房间，异常订单不会静默出现在待接单中。" />
   <section class="panel filter-panel"><label>操作记录原因<input v-model="reason" /></label><button class="button secondary" @click="load">刷新队列</button></section>
   <DataState :loading="loading" :error="error" :empty="orders.length === 0" empty-text="当前没有待处理或已完成的点餐订单" @retry="load">
     <div class="card-list">
       <article v-for="order in orders" :key="order.id" class="order-card">
-        <div class="order-card-head"><div><span class="room-label">{{ order.room_number }} 号房</span><strong>{{ order.order_no }}</strong></div><StatusBadge :status="order.fulfillment_status" /></div>
+        <div class="order-card-head"><div><span class="room-label">{{ sceneLabel(order) }}</span><strong>{{ order.order_no }}</strong></div><StatusBadge :status="order.fulfillment_status" /></div>
         <div class="line-items"><span v-for="line in order.items" :key="line.name_snapshot">{{ line.name_snapshot }} × {{ line.quantity }}<small>{{ formatMoney(line.unit_price_cents) }}</small></span></div>
+        <div class="order-meta"><strong>取餐号 {{ order.pickup_no }}</strong><span v-if="order.dining_scene === 'PRIVATE_ROOM' && order.utensils != null">餐具 {{ order.utensils }} 份</span></div>
         <div class="order-meta"><span>合计 ¥{{ formatMoney(order.amount_cents) }}</span><span>下单 {{ formatDateTime(order.created_at) }}</span><span>送达 {{ formatDateTime(order.delivered_at) }}</span></div>
-        <button v-if="next[order.fulfillment_status]" class="button primary compact" @click="advance(order)">{{ actionText[order.fulfillment_status] }}</button>
+        <button v-if="next[order.fulfillment_status]" class="button primary compact" @click="advance(order)">{{ sceneAction(order) }}</button>
       </article>
     </div>
   </DataState>

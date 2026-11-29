@@ -42,6 +42,7 @@ class PrivateBooking(Base):
     end_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     cleaning_end_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     expected_arrival_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    contact_phone: Mapped[str | None] = mapped_column(String(24), nullable=True)
     status: Mapped[str] = mapped_column(String(24), index=True, default="HELD", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)

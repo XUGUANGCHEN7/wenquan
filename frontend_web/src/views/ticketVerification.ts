@@ -7,7 +7,7 @@ export interface TicketOrderLookup {
   member: { nickname: string; phone_masked: string } | null; tickets?: TicketItem[]
   refund_application?: { status: string } | null
   day_type?: string | null; valid_until?: string | null; admission_error?: { code: string; message: string } | null
-  private_booking?: { booking_id: string; ticket_no: string | null; voucher_status: string | null; booking_status: string; visit_date: string; start_at: string; end_at: string }
+  private_booking?: { booking_id: string; ticket_no: string | null; voucher_status: string | null; booking_status: string; visit_date: string; start_at: string; end_at: string; contact_phone?: string | null }
 }
 export interface BatchPayload { order_no: string; ticket_nos: string[]; request_id: string; reason: string }
 export interface BatchResult { order_no: string; admitted_count: number; remaining_tickets: number; admitted_at: string; admissions: { ticket_no: string; admission_id: string }[] }

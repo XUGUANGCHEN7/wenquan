@@ -471,10 +471,14 @@ X-Request-ID: web-20261102-0001
 请求：
 
 ```json
-{"room_code":"ROOM-01","items":[{"menu_item_id":"menu-noodles","quantity":2}]}
+{"room_code":"ROOM-01","utensils":2,"items":[{"menu_item_id":"menu-noodles","quantity":2}]}
 ```
 
 `items` 至少一项，单项数量 1–50；同一订单只能包含一个商家的商品。响应是通用订单字段加：
+
+`utensils` 为 0–10 的整数，仅私汤房可选择并保存，未传时新私汤房订单默认 2 份；公共餐厅不显示此选项，后端固定保存为 `null`。已有订单的未知餐具份数保留为 `null`。
+
+每笔订单在创建时由数据库分配全局递增的取餐编号，返回 `pickup_no`（如 `Q0001`，超过四位时自然扩展，不每日重置）。取餐号唯一且支付/状态变化不会重新分配；原有订单通过迁移按创建顺序补号。它是订单识别号，未支付订单仍不得进入商家出餐队列。
 
 ```json
 {
@@ -487,6 +491,8 @@ X-Request-ID: web-20261102-0001
   "created_at":"2026-11-02T12:00:00",
   "paid_at":null,
   "food_order_id":"foo_xxx",
+  "pickup_no":"Q0001",
+  "utensils":2,
   "fulfillment_status":"NOT_READY",
   "delivered_at":null,
   "exception_reason":null,
@@ -500,13 +506,13 @@ X-Request-ID: web-20261102-0001
 
 ### 10.6 查询点餐订单
 
-`GET /api/v1/dining/orders/{order_no}`，归属校验同通用订单。返回送餐房号、商品快照和履约状态。
+`GET /api/v1/dining/orders/{order_no}`，归属校验同通用订单。返回送餐房号、商品快照、履约状态及相同的 `pickup_no`、`utensils`。
 
 `fulfillment_status`：`NOT_READY` 待支付，`QUEUED` 待接单，`ACCEPTED` 已接单，`PREPARING` 制作中，`DELIVERED` 已送达，`EXCEPTION` 前台人工处理。支付时再次校验原 `room_use_id`，不能因房间换客后重新处于使用中就错误送餐。已付款但不可送达进入异常，不自动退款。
 
 ### 10.7 商家出餐队列
 
-`GET /api/v1/operations/dining/orders`，`merchant/frontdesk/admin`。返回 `QUEUED/ACCEPTED/PREPARING/DELIVERED` 订单，含 `id`（即 `food_order_id`）、房号、商品、金额、创建/送达时间。
+`GET /api/v1/operations/dining/orders`，`merchant/frontdesk/admin`。返回 `QUEUED/ACCEPTED/PREPARING/DELIVERED` 订单，含 `id`（即 `food_order_id`）、取餐号、餐具份数、房号、商品、金额、创建/送达时间。
 
 ### 10.8 更新履约状态
 
@@ -536,9 +542,13 @@ X-Request-ID: web-20261102-0001
 [{"id":"room-01","number":"01","status":"ACTIVE","room_use_id":"use_xxx","booking_id":"pbo_xxx","actual_end_at":"2026-11-02T14:00:00","cleaning_end_at":"2026-11-02T14:30:00"}]
 ```
 
-`status`：`FREE` 空闲、`ACTIVE` 使用中、`PENDING_CLEANING` 待清洁、`CLEANING` 清洁中、`MAINTENANCE` 维护/人工占用。状态来自预约、实际使用、清洁和占用记录。
+`status`：`FREE` 空闲、`ACTIVE` 使用中、`MAINTENANCE` 维护/人工占用。2026-11-29 最新规则：结束使用直接完成本次使用及预约，释放房间；无维护、停用或其他未结束使用时，房态为 `FREE`。旧版 `PENDING_CLEANING/CLEANING` 状态仅保留兼容，迁移会补释放已经结束的旧记录并保留审计。
 
 ### 11.2 到店分房
+
+新建私汤预约 `POST /api/v1/rooms/bookings` 需提供必填 `contact_phone`，支持手机号或固定电话（7–15 位数字，可含开头 `+`、空格、括号和短横线，最长 24 字符）。号码作为本笔预约的联系信息独立保存，不修改或验证会员绑定手机号。预约详情、所属订单查询和订单详情均返回 `contact_phone`；历史未预留记录为 `null`，前台显示“未预留”。
+
+`GET /api/v1/operations/rooms/bookings/{booking_id}/available-rooms`，前台/管理员查询该已支付、待使用预约当前可绑定的房间。可选查询参数 `actual_start`、`actual_end`；传入 `actual_end` 时须同时传入 `actual_start`，按票面北京时间录入（无时区字符串；带时区输入会转换为北京时间）。返回 `rooms: [{id, number}]`、`actual_start`、`actual_end_at`、`cleaning_end_at`。会排除停用、占用、维护和无法覆盖所选完整使用时段及最后 30 分钟清洁的房间，同时排除退款审核中的预约。预览不预占房间，实际提交时重新检查。不传 `actual_end` 的旧客户端保持按开始时间和购买时长预览的行为。
 
 `POST /api/v1/operations/rooms/bookings/{booking_id}/assign`
 
@@ -546,7 +556,9 @@ X-Request-ID: web-20261102-0001
 {"actual_start":"2026-11-05T10:25:00+08:00","reason":"游客到店，前台复核后续预约","binding_id":"bin_xxx"}
 ```
 
-`binding_id` 可选；传入时必须是 `BOUND` 手牌绑定，用于关联本次私汤使用。
+`binding_id` 可选；传入时必须是 `BOUND` 手牌绑定，用于关联本次私汤使用。另支持可选 `room_id` 指定房间；所选房间不可用时返回 `409 SELECTED_ROOM_UNAVAILABLE`，不会自动替换或核销此预约。不传时保留原自动分房行为，供旧客户端兼容。
+
+`POST /api/v1/operations/rooms/verify-code` 的请求为 `{code, request_id, reason, room_id?, actual_start?, actual_end?}`。Web 默认把票面 `start_at/end_at` 填入使用开始、结束时间，管理员可修改；前台角色仅可按原票面时间核销，修改时间返回 `403 USE_TIME_ADMIN_REQUIRED`。结束必须晚于开始，否则返回 `422 USE_INTERVAL_INVALID`。调整只记录本次房间使用时段，不改原票面、订单金额，不自动补收或退款。Web 修改时间立即清空已选房间及勾选确认，按新时段重查后重新选房；指定房间的提交同样锁定资源并检查完整区间。相同请求号可重试相同房间和时间；若预约已核验且请求指定另一房间或时间，返回 `409 PRIVATE_VERIFICATION_REQUEST_CONFLICT`，不改变原记录。审计记录保存操作人、原因、房号及使用时间。Web 不展示清洁时间。未传 `actual_end` 的旧客户端保持原计时方式。
 
 ```json
 {"room_use_id":"use_xxx","room_number":"01","status":"ACTIVE","actual_end_at":"2026-11-05T12:25:00","cleaning_end_at":"2026-11-05T12:55:00"}
@@ -556,13 +568,15 @@ X-Request-ID: web-20261102-0001
 
 ### 11.3 结束使用
 
+`GET /api/v1/operations/rooms/purchases?page=1&page_size=20`：前台/管理员分页查看已付款且未核验的私汤预约。仅返回 `Order.status=PAID`、`PrivateBooking.status=CONFIRMED` 且没有房间使用记录的预约；已核验、已完成、已取消、已退款及未付款记录均不展示。按票面预约开始时间升序，同开始时间按结束时间、预约 ID 升序，筛选及排序均在分页前完成。每条仅返回 `username`、票面 `start_at/end_at`、该预约的 `contact_phone`，另带 `total/page/page_size` 分页信息。核验成功后 Web 自动刷新列表，最后一页清空时返回有效页。电话为空时显示“未预留”，不回填其他会员电话。普通会员和商家账号无权查询此列表。
+
 `POST /api/v1/operations/rooms/uses/{room_use_id}/finish`
 
 ```json
 {"reason":"前台确认游客使用结束"}
 ```
 
-响应 `{"room_use_id":"use_xxx","status":"PENDING_CLEANING"}`。结束使用不等于房间立即可售。
+响应 `{"room_use_id":"use_xxx","status":"COMPLETED"}`。结束使用后立即释放本次房间占用；没有维护、停用或其他未结束使用时，房态看板返回 `FREE`。其他预约和占用区间仍参与下一次分房检查。
 
 ### 11.4 开始/完成清洁
 
@@ -581,9 +595,11 @@ X-Request-ID: web-20261102-0001
 {"room_use_id":"use_xxx","status":"COMPLETED","completed_at":"2026-11-02T14:31:00"}
 ```
 
-未确认清洁完成不得再次分房。
+上述清洁接口仅保留旧客户端兼容。2026-11-29 起，`POST /operations/rooms/uses/{room_use_id}/finish` 直接返回 `COMPLETED` 并释放房间，不再要求调用清洁接口；重复结束同一记录返回成功，不重复记审计、不影响下一位客人的使用。房间停用、维护占用和后续预约仍按原规则检查。旧流程中已结束但滞留的房间通过迁移 `b4c5d6e7f8a9` 释放；该数据迁移不自动回退已完成的房间状态，历史恢复使用迁移前备份。
 
 ### 11.5 创建维修/人工占用
+
+Web 当前使用 `POST /api/v1/operations/rooms/{room_id}/maintenance`，请求 `{ "enabled": true|false, "reason": "处理备注" }`。前台/管理员可设置或取消维修，不传日期范围；设置后房间持续维修，直到手动取消。取消维修恢复可分配状态，但不结束当前使用、不修改预约或付款/加钟占用。旧 Web 当前生效的 `MAINTENANCE/MANUAL` 占用区间会在取消维修时结束并保留审计，未来尚未开始的占用不变。重复设置同一状态不重复记录状态审计。房态看板增加 `maintenance` 布尔字段，供 Web 判断可执行的维修操作。以下日期区间接口保留旧客户端兼容。
 
 `POST /api/v1/operations/rooms/blocks`，HTTP 201。
 
@@ -838,27 +854,29 @@ X-Request-ID: web-20261102-0001
 
 ### 15.1 商家列表
 
-`GET /api/v1/admin/merchants`，返回全部商家（含停用），按名称排序。
+`GET /api/v1/admin/merchants`，返回全部商家（含停用），按 `sort_order` 升序排列，同值时按名称和 ID 排序。公开的 `GET /api/v1/dining/merchants` 使用相同顺序并仅保留营业商家。
+
+管理员调用 `PUT /api/v1/admin/merchants/order`，请求 `{"merchant_ids":["商家ID1","商家ID2"]}`，按该顺序保存并返回同一结构。必须包含全部商家（含停用），不能重复或遗漏；列表变化时返回 `409 MERCHANT_ORDER_STALE`，刷新后重试。新增商家默认排到末尾，编辑名称或营业状态保留排序，调整前后顺序记录审计。
 
 ```json
-[{"id":"merchant-spring","name":"山泉食坊","active":true,"item_count":3}]
+[{"id":"merchant-spring","name":"山泉食坊","image_url":null,"active":true,"item_count":3}]
 ```
 
-`item_count` 为商品总数，与公开接口的可售商品数口径不同。
+`item_count` 为商品总数，与公开接口的可售商品数口径不同。`image_url` 为店铺门面图（`/media/uploads/...` 或外链），公开点餐接口 `GET /api/v1/dining/merchants` 同样返回该字段。两接口的 `description` 为店铺副标题，优先使用管理员保存的内容；未填写时沿用初始商家目录的默认文案。
 
 ### 15.2 新增商家
 
 `POST /api/v1/admin/merchants`，HTTP 201。
 
 ```json
-{"name":"山泉食坊","active":true}
+{"name":"山泉食坊","description":"家常小炒 · 盖饭套餐","active":true,"image_url":"/media/uploads/img_xxx.jpg"}
 ```
 
-响应同商家对象，`item_count=0`。名称去除首尾空格后不能为空。
+`image_url` 可选、最长 500 字符，去空格后为空时存为 `null`。响应同商家对象，`item_count=0`。名称去除首尾空格后不能为空。
 
 ### 15.3 修改商家
 
-`PATCH /api/v1/admin/merchants/{merchant_id}`，请求同新增；返回 `id/name/active`。停用后公开点餐接口不再返回该商家，且不能创建新订单。
+`PATCH /api/v1/admin/merchants/{merchant_id}`，请求同新增；返回 `id/name/active/image_url/description`。`description` 最长 100 字，去除首尾空格后保存；传空字符串恢复默认文案，不传则保留已有副标题，修改前后内容写入审计。`image_url` 传空字符串即可清除店铺图。停用后公开点餐接口不再返回该商家，且不能创建新订单。
 
 ### 15.4 删除商家
 
@@ -873,6 +891,10 @@ X-Request-ID: web-20261102-0001
 ### 15.5 管理端商品列表
 
 `GET /api/v1/admin/menu-items`，返回全部商品及所属商家，包含下架商品和停用商家的商品。
+
+商品包含整数 `sort_order`，同一商家按该字段升序展示。公开的 `GET /api/v1/dining/menu` 使用相同顺序；新增商品默认排到所属商家末尾。
+
+管理员可调用 `PUT /api/v1/admin/merchants/{merchant_id}/menu-order`，请求 `{"item_ids":["商品ID1","商品ID2"]}`，按传入顺序保存，响应为 `{"merchant_id":"商家ID","item_ids":[...]}`。必须提交该商家的完整商品列表（含下架商品），不能重复、遗漏或混入其他商家的商品；列表不匹配返回 `409 MENU_ORDER_STALE`，要求刷新后重试。调整顺序保留审计，不修改商品价格、库存和可售状态。
 
 ```json
 [{"id":"menu-noodles","merchant_id":"merchant-spring","merchant_name":"山泉食坊","merchant_active":true,"name":"暖汤荞麦面","description":"山泉高汤","category":"主食套餐","image_url":"","price_cents":3800,"stock":100,"available":true}]
@@ -915,6 +937,23 @@ X-Request-ID: web-20261102-0001
 ### 15.9 删除商品
 
 `DELETE /api/v1/admin/menu-items/{item_id}`，返回 `{"deleted":true,"id":"menu_xxx"}`。已有历史订单时 `409 MENU_ITEM_IN_USE`，应改为 `available=false` 下架，不能删除历史快照引用。
+
+### 15.10 上传图片
+
+`POST /api/v1/admin/media`，multipart 表单字段 `file`，HTTP 201。用于 Web 后台上传店铺图与菜品图。
+
+```json
+{"url":"/media/uploads/img_xxx.jpg"}
+```
+
+| 规则 | 说明 |
+|---|---|
+| 类型 | 仅 JPG/PNG，按文件头魔数校验，客户端文件名与扩展名不参与判定 |
+| 大小 | 单文件不超过 2MB |
+| 存储 | 服务端随机命名存入 `media/uploads/`，通过 `/media/...` 静态访问；可用 `MEDIA_DIR` 环境变量配置根目录 |
+| 审计 | 写入 `MEDIA_UPLOADED` 事件 |
+
+魔数不符返回 `415 MEDIA_INVALID`，超限返回 `413 MEDIA_TOO_LARGE`。一期不做服务端裁剪/压缩，建议上传 400×400 正方形 JPG；返回的 `url` 直接存入商家 `image_url` 或商品 `image_url`。
 
 ## 16. 管理员：价格、活动、房间码与配置
 

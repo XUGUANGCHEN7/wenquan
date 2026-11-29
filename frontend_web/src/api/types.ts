@@ -13,6 +13,7 @@ export interface RoomBoardItem {
   id: string
   number: string
   status: string
+  maintenance: boolean
   room_use_id: string | null
   booking_id: string | null
   actual_end_at: string | null
@@ -22,9 +23,14 @@ export interface RoomBoardItem {
 export interface FoodOrder extends Order {
   id: string
   food_order_id: string
+  pickup_no: string
+  utensils: number | null
+  dining_scene: "PRIVATE_ROOM" | "PUBLIC_RESTAURANT"
+  fulfillment_target: string | null
+  location_label: string | null
   fulfillment_status: string
   exception_reason: string | null
-  room_number: string
+  room_number: string | null
   delivered_at: string | null
   items: Array<{ name_snapshot: string; quantity: number; unit_price_cents: number }>
 }

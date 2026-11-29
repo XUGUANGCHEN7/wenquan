@@ -1,7 +1,10 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEFAULT_MEDIA_DIR = str(Path(__file__).resolve().parents[2] / "media")
 
 
 class Settings(BaseSettings):
@@ -12,6 +15,7 @@ class Settings(BaseSettings):
     app_env: str = "development"
     database_url: str = "sqlite+pysqlite:///./wenquan.sqlite3"
     web_origin: str = "http://localhost:5173"
+    media_dir: str = DEFAULT_MEDIA_DIR
     dev_auth_enabled: bool = True
     dev_member_token: str = "dev-member"
     dev_frontdesk_token: str = "dev-frontdesk"

@@ -6,6 +6,16 @@ const room = { order_no: "P1", order_type: "PRIVATE", status: "PENDING", amount_
 const recharge = { order_no: "R1", order_type: "RECHARGE", status: "REFUNDED", amount_cents: 20000 }
 const api = async () => import("../src/pages/orders/model.js")
 
+test("member app excludes dining orders from all categories and refunds", async () => {
+  const { createOrdersModel } = await api()
+  const food = { order_no: "F1", order_type: "FOOD", status: "REFUNDED", amount_cents: 1200 }
+  const model = createOrdersModel({ getToken: () => "token", request: async path =>
+    path === "/orders" ? [ticket, food, room, recharge] : {} })
+  await model.load()
+  assert.deepEqual(model.state.orders.map(order => order.order_no), ["T1", "P1", "R1"])
+  assert.deepEqual(model.visibleOrders.value.map(order => order.order_no), ["T1", "P1", "R1"])
+})
+
 test("order presentation keeps payment and admission semantics distinct", async () => {
   const { presentOrder } = await api()
   const paid = presentOrder(ticket, { visit_date: "2026-11-13", tickets: [{ category: "ADULT", status: "USED" }, { category: "CHILD", status: "UNUSED" }] })

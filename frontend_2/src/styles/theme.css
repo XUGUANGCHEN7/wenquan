@@ -1,13 +1,105 @@
-page { --green:#3e8e7e; --paper:#f7f4ec; --line:#e5decd; min-height:100%; color:#26342f; background:var(--paper); font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif; font-size:28rpx; }
-view,text,image,button,scroll-view { box-sizing:border-box; }
-button { padding:0; line-height:1.2; }
-button::after { border:0; }
-button[disabled] { opacity:.5; }
-.page { min-height:100vh; padding-bottom:calc(40rpx + env(safe-area-inset-bottom)); }
-.eyebrow { color:#a28759; font-size:18rpx; letter-spacing:4rpx; }
-.page-title { display:block; margin-top:10rpx; font:600 44rpx "STSong",serif; }
-.empty { padding:80rpx 30rpx; text-align:center; color:#87908c; }
-.payment-methods { display:grid; grid-template-columns:1fr 1fr; gap:14rpx; }
-.payment-methods button { height:82rpx; border:1rpx solid var(--line); border-radius:18rpx; background:#fff; color:#63716b; font-size:25rpx; }
-.payment-methods button.active { border:3rpx solid var(--green); color:#2f6e62; background:#edf5f1; }
-.primary { height:90rpx; display:flex; align-items:center; justify-content:center; border-radius:45rpx; color:#fff; background:var(--green); font-weight:650; }
+page {
+  --sn-green: #1f5b4d;
+  --sn-green-deep: #123f35;
+  --sn-green-soft: #e9f1e7;
+  --sn-green-mist: #f1f6ef;
+  --sn-gold: #c99a5b;
+  --sn-gold-ink: #8a6a3c;
+  --sn-gold-soft: #f3ead9;
+  --sn-paper: #f7f5f0;
+  --sn-card: #ffffff;
+  --sn-card-warm: #fffdf8;
+  --sn-ink: #1f2a24;
+  --sn-muted: #7b857f;
+  --sn-line: #e7e3d8;
+  --sn-shadow-card: 0 18rpx 46rpx rgba(31, 61, 53, 0.07);
+  --sn-shadow-soft: 0 10rpx 26rpx rgba(31, 61, 53, 0.05);
+  --green: var(--sn-green);
+  --green-dark: var(--sn-green-deep);
+  --paper: var(--sn-paper);
+  --line: var(--sn-line);
+  /* Wot UI 主题色阶：沿用温泉品牌的深青绿 */
+  --wot-primary-1: #e9f1e7;
+  --wot-primary-2: #d7e7de;
+  --wot-primary-3: #b3d3c8;
+  --wot-primary-4: #8db9ac;
+  --wot-primary-5: #5f9a8a;
+  --wot-primary-6: #1f5b4d;
+  --wot-primary-7: #174a3e;
+  --wot-primary-8: #123f35;
+  --wot-primary-9: #0d3028;
+  --wot-primary-10: #08221c;
+  --wot-button-primary-bg: #1f5b4d;
+  --wot-button-primary-bg-active: #123f35;
+  --wot-card-bg: #ffffff;
+  --wot-card-border-color: #e7e3d8;
+  --wot-card-radius: 26rpx;
+  --wot-notice-bar-radius: 18rpx;
+  --wot-notice-bar-font-size: 21rpx;
+  --wot-notice-bar-padding: 18rpx 22rpx;
+  min-height: 100%;
+  color: var(--sn-ink);
+  background: var(--sn-paper);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 28rpx;
+  -webkit-font-smoothing: antialiased;
+}
+
+view, text, image, button, scroll-view, swiper, swiper-item { box-sizing: border-box; }
+button { padding: 0; line-height: 1.2; }
+button::after { border: 0; }
+button[disabled] { opacity: 0.5; }
+
+.page {
+  min-height: 100vh;
+  padding-bottom: calc(40rpx + env(safe-area-inset-bottom));
+  background: var(--sn-paper);
+}
+
+.eyebrow {
+  display: block;
+  color: var(--sn-gold-ink);
+  font-size: 18rpx;
+  letter-spacing: 3rpx;
+  line-height: 1.4;
+}
+
+.page-title {
+  display: block;
+  margin-top: 10rpx;
+  color: var(--sn-green-deep);
+  font: 600 44rpx "STSong", "Songti SC", serif;
+}
+
+.section-title {
+  display: block;
+  color: var(--sn-green-deep);
+  font-size: 32rpx;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.section-sub {
+  display: block;
+  margin-top: 6rpx;
+  color: var(--sn-muted);
+  font-size: 20rpx;
+  line-height: 1.4;
+}
+
+.card {
+  border-radius: 26rpx;
+  background: var(--sn-card);
+  box-shadow: var(--sn-shadow-soft);
+}
+
+.empty {
+  padding: 72rpx 30rpx;
+  color: var(--sn-muted);
+  font-size: 23rpx;
+  line-height: 1.7;
+  text-align: center;
+}
+
+.muted { color: var(--sn-muted); }
+.price { color: var(--sn-green); font-weight: 700; }

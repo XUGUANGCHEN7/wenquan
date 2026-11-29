@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 @pytest.fixture()
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("DATABASE_URL", f"sqlite+pysqlite:///{tmp_path / 'test.sqlite3'}")
+    monkeypatch.setenv("MEDIA_DIR", str(tmp_path / "media"))
     monkeypatch.setenv("APP_ENV", "test")
     monkeypatch.setenv("DEV_AUTH_ENABLED", "true")
     monkeypatch.setenv("WEB_ORIGIN", "http://localhost:5173")

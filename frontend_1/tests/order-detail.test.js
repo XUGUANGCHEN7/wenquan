@@ -1,6 +1,17 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 
+test("member app does not show a dining order opened through a direct detail link", async () => {
+  const { createOrderDetailModel } = await import("../src/pages/orders/detail-state.js")
+  const model = createOrderDetailModel({ getToken: () => "token", request: async () => ({
+    id: "food-id", order_no: "FOOD-1", order_type: "FOOD", status: "PAID", amount_cents: 1800,
+  }) })
+  await model.load("food-id")
+  assert.equal(model.state.order, null)
+  assert.equal(model.presentation.value, null)
+  assert.match(model.state.error, /点餐小程序/)
+})
+
 test("detail status captions follow payment and admission states", async () => {
   const { detailPresentation } = await import("../src/pages/orders/detail-state.js")
   const record = { order_type: "TICKET", status: "PAID", tickets: [{ status: "UNUSED" }] }

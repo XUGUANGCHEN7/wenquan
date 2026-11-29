@@ -125,12 +125,13 @@ export function createOrdersModel({ request, getToken }) {
       const records = await request("/orders")
       if (!current(generation, token)) return
       if (!Array.isArray(records)) throw new Error("订单数据异常，请重试")
-      state.orders = records
+      state.orders = records.filter(order => order.order_type !== "FOOD")
       state.loading = false
       let index = 0
       // Hydrate card metadata with at most three concurrent existing detail calls.
-      await Promise.all(Array.from({ length: Math.min(3, records.length) }, async () => {
-        while (current(generation, token) && index < records.length) await ensureDetail(records[index++])
+      const memberOrders = state.orders
+      await Promise.all(Array.from({ length: Math.min(3, memberOrders.length) }, async () => {
+        while (current(generation, token) && index < memberOrders.length) await ensureDetail(memberOrders[index++])
       }))
     } catch (error) {
       if (generation !== version) return

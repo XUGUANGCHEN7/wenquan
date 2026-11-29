@@ -1,25 +1,109 @@
 {
+  "easycom": {
+    "autoscan": true,
+    "custom": {
+      "^wd-(.*)": "@wot-ui/ui/components/wd-$1/wd-$1.vue"
+    }
+  },
   "pages": [
-    { "path": "pages/room/index", "style": { "navigationBarTitleText": "私汤点餐" } },
-    { "path": "pages/orders/index", "style": { "navigationBarTitleText": "点餐订单" } },
-    { "path": "pages/mine/index", "style": { "navigationBarTitleText": "会员" } }
+    {
+      "path": "pages/room/index",
+      "style": {
+        "navigationBarTitleText": "蜀道温泉点餐"
+      }
+    },
+    {
+      "path": "pages/merchant/index",
+      "style": {
+        "navigationBarTitleText": "商家详情"
+      }
+    },
+    {
+      "path": "pages/checkout/index",
+      "style": {
+        "navigationBarTitleText": "确认订单"
+      }
+    },
+    {
+      "path": "pages/orders/index",
+      "style": {
+        "navigationBarTitleText": "订单"
+      }
+    },
+    {
+      "path": "pages/mine/index",
+      "style": {
+        "navigationBarTitleText": "会员中心"
+      }
+    },
+    {
+      "path": "pages/member-orders/index",
+      "style": {
+        "navigationBarTitleText": "会员订单"
+      }
+    },
+    {
+      "path": "pages/member-orders/detail",
+      "style": {
+        "navigationBarTitleText": "订单详情"
+      }
+    },
+    {
+      "path": "pages/wallet/index",
+      "style": {
+        "navigationBarTitleText": "储值中心"
+      }
+    },
+    {
+      "path": "pages/wallet/transactions",
+      "style": {
+        "navigationBarTitleText": "交易明细"
+      }
+    },
+    {
+      "path": "pages/member-service/index",
+      "style": {
+        "navigationBarTitleText": "会员服务"
+      }
+    },
+    {
+      "path": "pages/account-info/index",
+      "style": {
+        "navigationBarTitleText": "手机号使用说明"
+      }
+    }
   ],
   "globalStyle": {
-    "navigationBarBackgroundColor": "#F7F4EC",
+    "navigationBarBackgroundColor": "#F7F5F0",
     "navigationBarTextStyle": "black",
-    "navigationBarTitleText": "私汤点餐",
-    "backgroundColor": "#F7F4EC",
+    "navigationBarTitleText": "蜀道温泉点餐",
+    "backgroundColor": "#F7F5F0",
     "backgroundTextStyle": "dark"
   },
   "tabBar": {
-    "color": "#929A96",
-    "selectedColor": "#3E8E7E",
+    "color": "#8A938D",
+    "selectedColor": "#1F5B4D",
     "backgroundColor": "#FFFFFF",
     "borderStyle": "white",
     "list": [
-      { "pagePath": "pages/room/index", "text": "点餐" },
-      { "pagePath": "pages/orders/index", "text": "订单" },
-      { "pagePath": "pages/mine/index", "text": "会员" }
+      {
+        "pagePath": "pages/room/index",
+        "text": "点餐",
+        "iconPath": "static/tabbar/home.png",
+        "selectedIconPath": "static/tabbar/home-active.png"
+      },
+      {
+        "pagePath": "pages/orders/index",
+        "text": "订单",
+        "iconPath": "static/tabbar/orders.png",
+        "selectedIconPath": "static/tabbar/orders-active.png"
+      },
+      {
+        "pagePath": "pages/mine/index",
+        "text": "我的",
+        "iconPath": "static/tabbar/mine.png",
+        "selectedIconPath": "static/tabbar/mine-active.png"
+      }
     ]
   }
 }

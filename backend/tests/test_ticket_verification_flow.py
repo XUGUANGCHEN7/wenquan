@@ -39,7 +39,7 @@ def test_public_ticket_number_frontdesk_first_use_and_repeat(client, member_head
 def test_private_voucher_frontdesk_first_use_and_repeat(client, member_headers, frontdesk_headers):
     visit = date.today() + timedelta(days=5)
     created = client.post("/api/v1/rooms/bookings", headers=member_headers, json={
-        "visit_date": str(visit), "slot_indices": [0], "expected_arrival_at": f"{visit}T10:00:00"})
+        "visit_date": str(visit), "slot_indices": [0], "expected_arrival_at": f"{visit}T10:00:00", "contact_phone": "13800138000"})
     assert created.status_code == 201, created.text
     order = created.json()
     path = f"/api/v1/rooms/bookings/{order['booking_id']}"
@@ -114,7 +114,7 @@ def test_used_ticket_cannot_request_refund(client, member_headers, frontdesk_hea
 def test_private_review_freezes_verification_and_rejection_restores_it(client, member_headers, frontdesk_headers, finance_headers):
     visit = date.today() + timedelta(days=7)
     created = client.post("/api/v1/rooms/bookings", headers=member_headers, json={
-        "visit_date": str(visit), "slot_indices": [0], "expected_arrival_at": f"{visit}T10:00:00"}).json()
+        "visit_date": str(visit), "slot_indices": [0], "expected_arrival_at": f"{visit}T10:00:00", "contact_phone": "13800138000"}).json()
     pay(client, created["order_no"], member_headers)
     paid = client.get(f"/api/v1/rooms/bookings/{created['booking_id']}", headers=member_headers).json()
     application = f"/api/v1/orders/{created['order_no']}/refund-application"

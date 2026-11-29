@@ -61,6 +61,7 @@ export function createOrderDetailModel({ request, getToken, allowExamples = fals
         return
       }
       if (!order?.order_no) throw new Error("订单不存在或已无法访问")
+      if (order.order_type === "FOOD") throw new Error("点餐订单请在点餐小程序中查看")
       state.order = order
       base.state.exampleMode = state.exampleMode
       base.state.orders = [order]

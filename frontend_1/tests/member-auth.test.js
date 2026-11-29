@@ -55,8 +55,13 @@ test('expired or legacy demo credentials cannot unlock member pages', () => {
   assert.equal(getToken(), '')
   saveSession(session('expired'))
   store.set('member_expires_at', Date.now() - 1)
-  assert.equal(guardPage('/pages/tickets/index'), false)
   assert.equal(getToken(), '')
+  // 游客可浏览：门票、私汤房与订单页不强制登录（余额支付在页面内要求登录）。
+  assert.equal(guardPage('/pages/tickets/index'), true)
+  assert.equal(guardPage('/pages/private-room/index'), true)
+  assert.equal(guardPage('/pages/orders/index'), true)
+  assert.equal(guardPage('/pages/wallet/index'), false)
+  assert.match(navigations.pop()[1], /returnTo=%2Fpages%2Fwallet%2Findex/)
   assert.equal(guardPage('/pages/login/index'), true)
   assert.equal(guardPage('/pages/account-info/index'), true)
   assert.equal(guardPage('/pages/home/index'), true)
@@ -90,7 +95,7 @@ test('the App show event cannot redirect before a deep-linked page is initialize
   assert.equal(typeof memberPageGuard, 'function')
   memberPageGuard.call({ $mpType: 'app' })
   assert.equal(navigations.length, 0)
-  globalThis.getCurrentPages = () => [{ route: 'pages/private-room/index', options: { day: '2' } }]
+  globalThis.getCurrentPages = () => [{ route: 'pages/wallet/index', options: { day: '2' } }]
   memberPageGuard.call({ $mpType: 'page' })
-  assert.match(navigations[0][1], /returnTo=%2Fpages%2Fprivate-room%2Findex%3Fday%3D2/)
+  assert.match(navigations[0][1], /returnTo=%2Fpages%2Fwallet%2Findex%3Fday%3D2/)
 })

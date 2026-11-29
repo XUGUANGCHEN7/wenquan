@@ -1,6 +1,5 @@
 from datetime import timedelta
 
-import pytest
 from sqlalchemy import select
 
 from test_access import prepare, succeed_issue
@@ -8,24 +7,21 @@ from test_dining import activate_room
 from test_wallet_identity import make_member
 
 
-def test_cleaning_must_be_started_and_completed_before_room_use_is_closed(db):
-    from app.core.errors import ApiError
+def test_finishing_room_releases_it_immediately_and_retry_does_not_duplicate_audit(db):
+    from app.modules.common import utcnow
+    from app.modules.payments.models import AuditEvent
     from app.modules.rooms.models import CleaningRecord
     from app.modules.rooms.service import RoomService
 
     make_member(db, "member-clean")
     booking, use = activate_room(db, "member-clean")
     RoomService.finish_use(db, use.id, operator="frontdesk-test", reason="time ended", request_id="finish-1")
-    assert use.status == "PENDING_CLEANING"
-    assert booking.status == "COMPLETED"
-    with pytest.raises(ApiError, match="CLEANING"):
-        RoomService.complete_cleaning(db, use.id, operator="frontdesk-test", request_id="clean-early")
-
-    RoomService.start_cleaning(db, use.id, operator="frontdesk-test", request_id="clean-start")
-    record = RoomService.complete_cleaning(db, use.id, operator="frontdesk-test", request_id="clean-done")
     assert use.status == "COMPLETED"
-    assert record.completed_at is not None
-    assert db.scalar(select(CleaningRecord).where(CleaningRecord.room_use_id == use.id)).id == record.id
+    assert booking.status == "COMPLETED"
+    assert RoomService._available(db, use.room_id, utcnow(), use.cleaning_end_at, now=utcnow())
+    assert db.scalar(select(CleaningRecord).where(CleaningRecord.room_use_id == use.id)) is None
+    RoomService.finish_use(db, use.id, operator="frontdesk-test", reason="retry", request_id="finish-2")
+    assert len(db.scalars(select(AuditEvent).where(AuditEvent.action == "ROOM_USE_FINISHED", AuditEvent.entity_id == use.id)).all()) == 1
 
 
 def test_extension_waits_for_payment_and_device_write_before_extending_use(db):
