@@ -14,7 +14,7 @@ def test_pickup_migration_preserves_old_orders_and_allocates_after_backfill(clie
     root = Path(__file__).resolve().parents[1]
     env = {**os.environ, "DATABASE_URL": url}
     # Test startup creates the current metadata directly, so mark its version first.
-    for command, target in [("stamp", "head"), ("downgrade", "e1f2a3b4c5d6"), ("upgrade", "head")]:
+    for command, target in [("stamp", "b4c5d6e7f8a9"), ("downgrade", "e1f2a3b4c5d6"), ("upgrade", "head")]:
         result = subprocess.run([sys.executable, "-m", "alembic", command, target],
                                 cwd=root, env=env, capture_output=True, text=True)
         assert result.returncode == 0, result.stderr

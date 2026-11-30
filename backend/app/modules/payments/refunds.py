@@ -108,8 +108,10 @@ class RefundService:
             raise ApiError(409, "REFUND_EXCEEDS_PAYMENT", "Cumulative refunds cannot exceed the original payment")
         refund = Refund(id=new_id("ref"), refund_no=refund_no, payment_id=payment.id,
                         amount_cents=deposit.amount_cents, reason=reason)
+        # Persist the referenced refund before updating the existing deposit.
+        session.add(refund)
+        session.flush()
         deposit.status = "REFUND_PENDING"
         deposit.refund_id = refund.id
-        session.add(refund)
         session.flush()
         return refund

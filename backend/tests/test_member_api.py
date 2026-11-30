@@ -14,7 +14,7 @@ def test_ticket_and_private_booking_api_uses_server_prices(client: TestClient, d
     prices = client.get(f"/api/v1/catalog/ticket-prices?visit_date={visit_date}").json()
     assert prices["adult_cents"] == 2_900
 
-    ticket = client.post("/api/v1/tickets/orders", headers=member_headers, json={
+    ticket = client.post("/api/v1/tickets/orders", headers=member_headers, json={"contact_phone": "13800138000",
         "visit_date": str(visit_date), "adult_count": 2, "child_count": 0})
     assert ticket.status_code == 201
     ticket_order = ticket.json()["order_no"]

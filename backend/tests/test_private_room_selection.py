@@ -28,7 +28,6 @@ def test_admin_ticket_interval_can_be_adjusted_and_is_used_for_room_conflicts(cl
     db.expire_all()
     use = db.scalar(select(RoomUse).where(RoomUse.booking_id == booking["booking_id"]))
     assert use.actual_start_at == start and use.actual_end_at == end
-    assert use.cleaning_end_at == end + timedelta(minutes=30)
     assert db.scalar(select(Order).where(Order.order_no == booking["order_no"])).amount_cents == 24000
     event = db.scalar(select(AuditEvent).where(AuditEvent.action == "ROOM_ASSIGNED", AuditEvent.entity_id == booking["booking_id"]))
     assert start.isoformat() in event.reason and end.isoformat() in event.reason
@@ -67,12 +66,12 @@ def paid_booking(client, member_headers):
     return booking, datetime.combine(visit, datetime.min.time()).replace(hour=10)
 
 
-def test_assignment_choices_cover_full_usage_and_cleaning_and_exclude_inactive_rooms(client, db, member_headers, frontdesk_headers):
+def test_assignment_choices_cover_full_usage_and_exclude_inactive_rooms(client, db, member_headers, frontdesk_headers):
     from app.modules.rooms.models import Room, RoomBlock
     booking, start = paid_booking(client, member_headers)
     db.get(Room, "room-02").active = False
-    db.add(RoomBlock(id="cleaning-conflict", room_id="room-03", start_at=start + timedelta(hours=4, minutes=10),
-                     end_at=start + timedelta(hours=4, minutes=20), kind="MAINTENANCE", reason="清洁区间冲突"))
+    db.add(RoomBlock(id="usage-conflict", room_id="room-03", start_at=start + timedelta(hours=3, minutes=10),
+                     end_at=start + timedelta(hours=3, minutes=20), kind="MAINTENANCE", reason="使用区间冲突"))
     db.commit()
     path = f"/api/v1/operations/rooms/bookings/{booking['booking_id']}/available-rooms"
     assert client.get(path, headers=member_headers).status_code == 403
@@ -84,7 +83,6 @@ def test_assignment_choices_cover_full_usage_and_cleaning_and_exclude_inactive_r
     assert "room-02" not in choices and "room-03" not in choices
     assert len(choices) == 15
     assert datetime.fromisoformat(data["actual_end_at"]) == start + timedelta(hours=4)
-    assert datetime.fromisoformat(data["cleaning_end_at"]) == start + timedelta(hours=4, minutes=30)
 
 
 def test_verification_binds_explicit_room_and_replay_cannot_change_it(client, db, member_headers, frontdesk_headers):

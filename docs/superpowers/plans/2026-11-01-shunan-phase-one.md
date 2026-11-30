@@ -15,7 +15,7 @@
 - Money is integer cents; clients never choose prices.
 - APIs use `/api/v1`; errors contain `code`, `message`, and `request_id`.
 - One member/account spans explicitly bound `(appid, openid)` identities; no silent merge.
-- Five 120-minute private slots, one final 30-minute cleaning, and 15-minute holds.
+- Five 120-minute private slots, and 15-minute holds.
 - Only verified payment changes state; principal is spent before gift and reversals use original deductions.
 - Dining retains `room_use_id`; failed delivery validation enters manual exceptions without automatic refund.
 - Tickets admit once; every wristband deposit has one stable refund number.
@@ -52,10 +52,10 @@
 
 ## Task 3 — Tickets and private-room inventory
 
-- [x] Add ticket/admission and room/booking/block/use/cleaning models; seed 17 rooms/five slots.
-- [x] Write failing tests for price snapshots, per-person tickets, single admission, consecutive slots, whole-interval same-room availability, final-only cleaning, hold expiry/payment races, and delayed assignment conflicts.
+- [x] Add ticket/admission and room/booking/block/use models; seed 17 rooms/five slots.
+- [x] Write failing tests for price snapshots, per-person tickets, single admission, consecutive slots, whole-interval same-room availability, hold expiry/payment races, and delayed assignment conflicts.
 - [x] Implement transactional ticket/room services without exposing internal inventory room as a guest assignment; extension requires confirmed payment, later-interval availability, and an explicit device rewrite task.
-- [x] Add member/operations routes for purchase, availability, assignment, extension, room state, cleaning, maintenance, and conflicts.
+- [x] Add member/operations routes for purchase, availability, assignment, extension, room state, maintenance, and conflicts.
 - [x] Run domain tests and demonstrate invalid-slot and whole-interval-inventory rejection.
 
 ## Task 4 — Independent room dining
@@ -91,7 +91,7 @@
 ## Task 8 — Build `frontend_web`
 
 - [x] Scaffold Vue 3/TypeScript with typed API, role auth store, guards, responsive design system, and state/table/modal components.
-- [x] Implement ticket verification, assignment/room board/cleaning/maintenance, locker/card/deposit operations, and exception queues with reasons.
+- [x] Implement ticket verification, assignment/room board/maintenance, locker/card/deposit operations, and exception queues with reasons.
 - [x] Implement merchant menu/fulfillment, finance ledger/refund/reconciliation, admin configuration/room codes, and daily reports.
 - [x] Add Vitest tests for money, roles, API errors, and critical states; run typecheck, tests, and production build.
 - [x] Run representative front-desk/merchant API/UI smoke checks without claiming real payment/hardware success.

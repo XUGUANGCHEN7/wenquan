@@ -1,81 +1,111 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { api } from "../api"
 import type { AccessOverview } from "../api/types"
-import { formatMoney } from "../utils/format"
+import { statusText } from "../utils/format"
 import PageHeader from "../components/PageHeader.vue"
 import DataState from "../components/DataState.vue"
 import StatusBadge from "../components/StatusBadge.vue"
-
+import { createLockerList } from "./lockerList"
 const data = ref<AccessOverview | null>(null)
-const loading = ref(true)
-const error = ref("")
-const notice = ref("")
-const depositId = ref("")
-const cardId = ref("")
-const bindingId = ref("")
-const returnReason = ref("实物手牌已回收并核对该次发放记录")
-const paidDeposits = computed(() => data.value?.deposits.filter((item) => item.status === "PAID") ?? [])
-const boundCards = computed(() => data.value?.bindings.filter((item) => item.status === "BOUND") ?? [])
-
+const loading = ref(true), error = ref(""), actionError = ref(""), notice = ref(""), busy = ref(false)
+const zone = ref("MALE"), total = ref(0)
+const editing = ref(false)
+const zoneTotal = computed(() => data.value?.lockers.filter(row => row.zone === zone.value).length || 0)
+watch([zone, zoneTotal], () => { total.value = zoneTotal.value }, { immediate: true })
+const zoneName = (value: string) => ({MALE:"男柜区",FEMALE:"女柜区"}[value] || value)
+const list = createLockerList(() => data.value?.lockers || [], zone)
+const { state: listState, filtered, visible: lockers, currentPage, pageCount } = list
+const jumpPage = ref(1)
+watch(currentPage, value => { jumpPage.value = value })
+onBeforeUnmount(list.dispose)
+function jump() { listState.page = Math.min(pageCount.value, Math.max(1, Math.trunc(Number(jumpPage.value)) || 1)); jumpPage.value = currentPage.value }
+const tasks = computed(() => data.value?.device_tasks.filter(task => data.value?.lockers.some(row => row.id === task.locker_id && row.zone === zone.value)) || [])
 async function load() {
-  loading.value = true; error.value = ""
-  try { data.value = await api.get<AccessOverview>("/operations/access/overview") }
-  catch (cause) { error.value = cause instanceof Error ? cause.message : "读取失败" }
-  finally { loading.value = false }
+  loading.value=true; error.value=""
+  try {data.value=await api.get<AccessOverview>("/operations/access/overview")}
+  catch(cause){error.value=cause instanceof Error ? cause.message : "读取失败"}
+  finally{loading.value=false}
 }
-
-async function issue() {
-  notice.value = ""
-  try {
-    const result = await api.post<{ binding_id: string; task: { task_no: string } }>("/operations/cards/issue", { deposit_id: depositId.value, card_id: cardId.value })
-    notice.value = `已预占柜位并创建写卡任务 ${result.task.task_no}；设备成功前不视为正式绑定。`
-    await load()
-  } catch (cause) { error.value = cause instanceof Error ? cause.message : "发卡失败" }
+async function action(run: () => Promise<unknown>, message: string) {
+  if(busy.value)return
+  busy.value=true; actionError.value=""; notice.value=""
+  try {await run(); await load(); notice.value=message}
+  catch(cause){actionError.value=cause instanceof Error ? cause.message : "操作失败"}
+  finally{busy.value=false}
 }
-
-async function returnCard() {
-  try {
-    const result = await api.post<{ refund_no: string; clear_task: { task_no: string } }>(`/operations/cards/${bindingId.value}/return`, { reason: returnReason.value })
-    notice.value = `已登记归还，独立退款单 ${result.refund_no}；清卡任务 ${result.clear_task.task_no} 与退款不相互阻塞。`
-    await load()
-  } catch (cause) { error.value = cause instanceof Error ? cause.message : "归还失败" }
+function saveTotal() {
+  if (total.value < zoneTotal.value && !window.confirm(`将${zoneName(zone.value)}柜号调整为 1 至 ${total.value}（共 ${total.value} 个）？范围外柜位会移除，历史使用记录会保留。`)) return
+  const target = total.value
+  return action(() => api.put("/operations/lockers/total", { zone: zone.value, total: target }), `柜号总数量已调整为 ${target} 个`)
 }
-
+function finish(id:string, useId:string | null){return action(()=>api.post(`/operations/lockers/${id}/finish`,{reason:"前台人工确认柜位使用结束",manual_use_id:useId}),"柜位已恢复空闲")}
+function setEnabled(id: string, enabled: boolean) {
+  return action(() => api.put(`/operations/lockers/${id}/enabled`, { enabled }), enabled ? "柜位已启用，恢复空闲" : "柜位已停用，不再参与分配")
+}
+function removeLocker(id: string, number: string) {
+  if (!window.confirm(`确定删除 ${number} 号柜？删除后将不再参与分配，历史使用记录会保留。`)) return
+  return action(() => api.delete(`/operations/lockers/${id}`), `已删除 ${number} 号柜`)
+}
+function move(id:string,event:Event){const value=(event.target as HTMLSelectElement).value; return action(()=>api.put(`/operations/lockers/${id}/zone`,{zone:value}),"柜区已调整")}
 onMounted(load)
 </script>
-
 <template>
-  <PageHeader eyebrow="PHYSICAL ACCESS CONTROL" title="手牌 · 柜位 · 逐枚押金" description="每位游客独立票券、押金和手牌。写卡结果未知时不自动释放或重试。" />
-  <p v-if="notice" class="success-note">{{ notice }}</p>
+  <PageHeader eyebrow="LOCKER MANAGEMENT" title="手牌柜位" />
+  <p v-if="notice" class="success-note">{{ notice }}</p><p v-if="actionError" class="form-error">{{ actionError }}</p>
   <DataState :loading="loading" :error="error" :empty="!data" @retry="load">
-    <section v-if="data" class="metric-grid compact-metrics">
-      <article class="metric-card"><span>可用手牌</span><strong>{{ data.cards.filter((c) => c.status === 'AVAILABLE').length }}</strong><small>共 {{ data.cards.length }} 枚</small></article>
-      <article class="metric-card"><span>空闲柜位</span><strong>{{ data.lockers.filter((l) => l.status === 'FREE').length }}</strong><small>共 {{ data.lockers.length }} 个</small></article>
-      <article class="metric-card"><span>已付押金</span><strong>{{ paidDeposits.length }}</strong><small>逐枚独立退款责任</small></article>
-      <article class="metric-card"><span>未知设备任务</span><strong>{{ data.device_tasks.filter((t) => t.status === 'UNKNOWN').length }}</strong><small>需核实实体卡</small></article>
-    </section>
-    <div class="two-column form-panels">
-      <section class="panel"><div class="panel-head"><h2>发牌并写卡</h2></div>
-        <form class="form-stack" @submit.prevent="issue">
-          <label>已付押金<select v-model="depositId"><option value="">选择押金</option><option v-for="deposit in paidDeposits" :key="deposit.id" :value="deposit.id">{{ deposit.id }} · ¥{{ formatMoney(deposit.amount_cents) }}</option></select></label>
-          <label>可用实体手牌<select v-model="cardId"><option value="">选择手牌</option><option v-for="card in data?.cards.filter(c => c.status === 'AVAILABLE')" :key="card.id" :value="card.id">{{ card.id }} · {{ card.physical_uid }}</option></select></label>
-          <button class="button primary" :disabled="!depositId || !cardId">预占柜位并创建写卡任务</button>
-        </form>
-      </section>
-      <section class="panel"><div class="panel-head"><h2>归还与独立退款</h2></div>
-        <form class="form-stack" @submit.prevent="returnCard">
-          <label>已绑定手牌<select v-model="bindingId"><option value="">选择绑定</option><option v-for="binding in boundCards" :key="binding.id" :value="binding.id">{{ binding.id }} · {{ binding.card_id }}</option></select></label>
-          <label>归还核对原因<textarea v-model="returnReason" rows="3" /></label>
-          <button class="button secondary" :disabled="!bindingId">登记实物归还</button>
-        </form>
-      </section>
-    </div>
-    <section class="panel"><div class="panel-head"><h2>柜位与设备任务</h2></div>
-      <div class="split-lists">
-        <div class="simple-list"><div v-for="locker in data?.lockers" :key="locker.id" class="simple-row"><span>{{ locker.number }} 号柜</span><StatusBadge :status="locker.status" /></div></div>
-        <div class="simple-list"><div v-for="task in data?.device_tasks.slice(0, 15)" :key="task.id" class="simple-row"><span>{{ task.task_type }}</span><StatusBadge :status="task.status" /><small>{{ task.raw_error || task.task_no }}</small></div></div>
+    <section class="panel">
+      <div class="panel-head"><h2>柜位与设备任务</h2><button type="button" class="button" :class="editing ? 'primary' : 'secondary'" :disabled="busy" :aria-pressed="editing" @click="editing = !editing">{{ editing ? '完成编辑' : '编辑' }}</button></div>
+      <div class="zone-tabs"><button v-for="value in ['MALE','FEMALE']" :key="value" class="button" :class="zone===value?'primary':'secondary'" @click="zone=value">{{ zoneName(value) }}（{{ data?.lockers.filter(row=>row.zone===value).length }}）</button></div>
+      <div v-if="editing" class="total-settings"><div class="expand-row"><label>柜号总数量<input v-model.number="total" type="number" min="0" max="5000" /></label><button class="button primary" :disabled="busy || !Number.isInteger(total) || total<0 || total>5000" @click="saveTotal">保存{{ zoneName(zone) }}总数量</button></div></div>
+      <div class="locker-filters">
+        <label>查找柜号<input v-model="listState.query" type="search" autocomplete="off" /></label>
+        <label>柜位状态<select v-model="listState.status"><option value="ALL">全部状态</option><option value="FREE">空闲</option><option value="IN_USE">使用中</option><option value="DISABLED">停用</option><option value="RESERVED">已预占</option></select></label>
+        <button type="button" class="button secondary compact" @click="list.clear">清除筛选</button>
       </div>
+      <div class="locker-pagination" aria-label="柜位分页">
+        <label>每页<select v-model.number="listState.pageSize"><option :value="20">20 个</option><option :value="50">50 个</option><option :value="100">100 个</option></select></label>
+        <button type="button" class="button secondary compact" :disabled="currentPage <= 1" @click="listState.page = currentPage - 1">上一页</button>
+        <span>第 {{ currentPage }} / {{ pageCount }} 页</span>
+        <button type="button" class="button secondary compact" :disabled="currentPage >= pageCount" @click="listState.page = currentPage + 1">下一页</button>
+        <form class="locker-jump" @submit.prevent="jump"><label>跳至第<input v-model.number="jumpPage" type="number" min="1" :max="pageCount" aria-label="跳转页码" />页</label><button type="submit" class="button secondary compact">跳转</button></form>
+      </div>
+      <div class="table-wrap locker-table"><table><thead><tr><th>柜号</th><th>状态</th><th>票券号</th><th>所属区域</th><th v-if="editing">操作</th></tr></thead><tbody>
+        <tr v-for="locker in lockers" :key="locker.id">
+          <td>{{ locker.number }}</td><td><StatusBadge class="locker-status" :status="locker.status" /></td><td>{{ locker.ticket_no || '—' }}</td>
+          <td><select v-if="editing" :value="locker.zone" :aria-label="locker.number + ' 所属区域'" :disabled="busy || locker.status!=='FREE'" @change="move(locker.id,$event)"><option v-for="value in ['MALE','FEMALE']" :key="value" :value="value">{{ zoneName(value) }}</option></select><span v-else>{{ zoneName(locker.zone) }}</span></td>
+          <td v-if="editing"><div class="locker-actions">
+            <button v-if="locker.status==='IN_USE' && locker.ticket_no" class="button secondary compact" :disabled="busy" @click="finish(locker.id,locker.manual_use_id)">结束 / 取消使用</button>
+            <button type="button" class="button secondary compact" :disabled="busy || !['FREE','DISABLED'].includes(locker.status)" :aria-label="(locker.status === 'DISABLED' ? '启用柜位 ' : '停用柜位 ') + locker.number" @click="setEnabled(locker.id,locker.status === 'DISABLED')">{{ locker.status === 'DISABLED' ? '启用' : '停用' }}</button>
+            <button type="button" class="button secondary compact delete-locker" :disabled="busy || !['FREE','DISABLED'].includes(locker.status)" :aria-label="'删除柜位 ' + locker.number" :title="['FREE','DISABLED'].includes(locker.status) ? '删除柜位' : '请先结束柜位使用'" @click="removeLocker(locker.id,locker.number)">删除柜位</button>
+          </div></td>
+        </tr>
+      </tbody></table></div><p v-if="!lockers.length" class="hint">{{ listState.query || listState.status !== 'ALL' ? '没有符合条件的柜位，请检查柜号、切换柜区或清除筛选。' : '该区域暂无柜号，可点击编辑设置柜号总数量或调整现有柜号区域。' }}</p>
+      <h3>本区设备任务</h3><p class="hint">人工分柜不会生成设备任务；这里保留已有设备任务记录。</p><div v-for="task in tasks" :key="task.id" class="simple-row"><span>{{ task.task_type }}</span><span>{{ statusText(task.status) }}</span><small>{{ task.raw_error || task.task_no }}</small></div>
     </section>
   </DataState>
 </template>
+<style scoped>
+.zone-tabs,.expand-row{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:24px}
+.expand-row label,.locker-filters label{display:grid;gap:8px}
+.expand-row input{width:160px}
+.total-settings{margin-bottom:24px}.total-settings .expand-row{margin-bottom:8px}
+.locker-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding-top:16px;border-top:1px solid var(--line);margin-bottom:16px}
+.locker-filters input{width:280px;max-width:100%}
+.locker-filters select{min-width:140px}
+.locker-pagination{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;font-size:13px;color:var(--muted)}
+.locker-pagination label,.locker-jump{display:flex;align-items:center;gap:8px}
+.locker-pagination select{width:95px;padding:8px}
+.locker-jump input{width:70px;padding:8px}
+.locker-table{max-height:55vh;overflow:auto}
+.locker-table thead th{position:sticky;top:0;background:var(--surface,#fffdf8);z-index:1}
+.locker-actions{display:flex;gap:8px;flex-wrap:wrap}
+.delete-locker{color:#a54437}
+.locker-status{min-width:64px;justify-content:center;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:600;color:#595959;background:#ededed}
+.locker-status[data-status="FREE"]{color:#226344;background:#e3f3e8}
+.locker-status[data-status="IN_USE"]{color:#245b9e;background:#e5effc}
+.locker-status[data-status="RESERVED"]{color:#87500c;background:#fff0d4}
+.locker-status[data-status="UNKNOWN"],.locker-status[data-status="CLEAR_FAILED"]{color:#a43131;background:#fbe4e4}
+h3{margin-top:30px}
+@media(max-width:700px){.locker-filters input{width:100%}.locker-filters label:first-child{width:100%}}
+</style>

@@ -72,7 +72,10 @@ class DiningService:
                          dining_scene=dining_scene,
                          fulfillment_target=(fulfillment_target or "").strip() or None)
         order.business_id = food.id
-        session.add_all([order, food])
+        # No ORM order relationship is mapped, so flush the FK parent first.
+        session.add(order)
+        session.flush()
+        session.add(food)
         session.flush()
         for item_id, quantity in items:
             item = records[item_id]

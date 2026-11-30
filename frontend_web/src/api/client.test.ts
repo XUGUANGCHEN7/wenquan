@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest"
 import { ApiError, request } from "./client"
 
 describe("typed API client", () => {
-  it("shows room conflicts without exposing internal turnover steps", async () => {
+  it("shows actionable room conflict messages", async () => {
     for (const code of ["SELECTED_ROOM_UNAVAILABLE", "ASSIGNMENT_CONFLICT"]) {
       const fetcher: typeof fetch = async () => new Response(JSON.stringify({
-        code, message: "没有可覆盖完整使用与清洁区间的房间", request_id: "room-conflict",
+        code, message: "没有可覆盖完整使用区间的房间", request_id: "room-conflict",
       }), { status: 409 })
       try {
         await request("/operations/rooms/verify-code", { fetcher })
@@ -13,7 +13,6 @@ describe("typed API client", () => {
       } catch (error) {
         expect(error).toBeInstanceOf(ApiError)
         expect((error as ApiError).code).toBe(code)
-        expect((error as Error).message).not.toMatch(/清洁|cleaning/i)
         expect((error as Error).message).toMatch(/房间|分房/)
       }
     }

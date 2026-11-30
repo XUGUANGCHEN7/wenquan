@@ -10,16 +10,14 @@ from test_wallet_identity import make_member
 def test_finishing_room_releases_it_immediately_and_retry_does_not_duplicate_audit(db):
     from app.modules.common import utcnow
     from app.modules.payments.models import AuditEvent
-    from app.modules.rooms.models import CleaningRecord
     from app.modules.rooms.service import RoomService
 
-    make_member(db, "member-clean")
-    booking, use = activate_room(db, "member-clean")
+    make_member(db, "member-finish")
+    booking, use = activate_room(db, "member-finish")
     RoomService.finish_use(db, use.id, operator="frontdesk-test", reason="time ended", request_id="finish-1")
     assert use.status == "COMPLETED"
     assert booking.status == "COMPLETED"
-    assert RoomService._available(db, use.room_id, utcnow(), use.cleaning_end_at, now=utcnow())
-    assert db.scalar(select(CleaningRecord).where(CleaningRecord.room_use_id == use.id)) is None
+    assert RoomService._available(db, use.room_id, utcnow(), use.actual_end_at, now=utcnow())
     RoomService.finish_use(db, use.id, operator="frontdesk-test", reason="retry", request_id="finish-2")
     assert len(db.scalars(select(AuditEvent).where(AuditEvent.action == "ROOM_USE_FINISHED", AuditEvent.entity_id == use.id)).all()) == 1
 
@@ -49,6 +47,9 @@ def test_extension_waits_for_payment_and_device_write_before_extending_use(db):
     extension_payment = PaymentService.create_payment(db, extension_order.order_no, "member-access", "WECHAT")
     PaymentService.confirm_mock(db, extension_payment.payment_no, member_id="member-access", mock_enabled=True)
     task = db.scalar(select(DeviceTask).where(DeviceTask.task_type == "EXTEND_ROOM"))
+    from app.modules.rooms.models import RoomBlock
+    hold = db.get(RoomBlock, f"extension-hold-{extension.id}")
+    assert hold.end_at == original_end + timedelta(minutes=120)
     assert extension.status == "PAID"
     assert task.status == "PENDING"
     assert use.actual_end_at == original_end
@@ -58,4 +59,3 @@ def test_extension_waits_for_payment_and_device_write_before_extending_use(db):
     DeviceService.report(db, task.id, worker_id="worker-test", result="SUCCEEDED")
     assert extension.status == "APPLIED"
     assert use.actual_end_at == original_end + timedelta(minutes=120)
-    assert use.cleaning_end_at == use.actual_end_at + timedelta(minutes=30)

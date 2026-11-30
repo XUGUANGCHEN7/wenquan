@@ -18,6 +18,8 @@ describe("ticket selection and batch admission", () => {
     expect(model.canSubmit.value).toBe(false)
     model.selectAll(true)
     expect(model.state.selected).toEqual(["TC1", "TC2"])
+    expect(model.canSubmit.value).toBe(false)
+    model.state.lockerZones = { TC1: "MALE", TC2: "FEMALE" }
     expect(model.canSubmit.value).toBe(true)
     model.state.code = "other-code"
     expect(model.canSubmit.value).toBe(false)
@@ -47,6 +49,7 @@ describe("ticket selection and batch admission", () => {
     model.state.code = "TC1"
     await model.lookup()
     model.selectAll(true)
+    model.state.lockerZones = { TC1: "MALE", TC2: "MALE" }
     await model.admit()
     expect(model.state.error).toContain("网络超时")
     expect(model.state.selected.length).toBe(2)
@@ -77,10 +80,48 @@ describe("ticket selection and batch admission", () => {
     model.state.code = "TC1"
     await model.lookup()
     model.selectAll(true)
+    model.state.lockerZones = { TC1: "MALE", TC2: "FEMALE" }
     await model.admit()
     expect(model.state.error).toContain("部分票券已核销")
     expect(model.state.selected).toEqual([])
     expect(model.eligibleTickets.value).toEqual([])
     expect(model.canSubmit.value).toBe(false)
   })
+})
+
+it("submits a zone for each ticket and lets the server assign locker numbers", async () => {
+  let sent: unknown
+  const model = createTicketVerification({ lookup: async () => order, admit: async payload => {
+    sent = payload
+    return {order_no:"ORDER1",admitted_count:2,remaining_tickets:0,admitted_at:"",admissions:[]}
+  } })
+  model.state.code="ORDER1"; await model.lookup(); model.selectAll(true)
+  model.state.lockerZones = {TC1:"MALE", TC2:""}
+  expect(model.canSubmit.value).toBe(false)
+  model.state.lockerZones.TC2="UNASSIGNED"
+  expect(model.canSubmit.value).toBe(false)
+  model.state.lockerZones.TC2="MALE"
+  expect(model.canSubmit.value).toBe(true)
+  await model.admit()
+  expect(sent).toMatchObject({locker_zones:{TC1:"MALE",TC2:"MALE"}})
+  expect(sent).not.toHaveProperty("locker_assignments")
+  model.dispose()
+})
+
+it("changes the request key when a zone is changed after an uncertain response", async () => {
+  const requests: { key: string; zone: string }[] = []
+  let sequence = 0
+  const model = createTicketVerification({ lookup: async () => order, admit: async payload => {
+    requests.push({ key: payload.request_id, zone: payload.locker_zones.TC1 })
+    throw new Error("网络超时")
+  } }, () => `zone-request-${++sequence}`)
+  model.state.code = "TC1"; await model.lookup(); model.state.selected = ["TC1"]
+  model.state.lockerZones.TC1 = "MALE"; await model.admit()
+  model.state.lockerZones.TC1 = "FEMALE"; await model.admit(); await model.admit()
+  expect(requests).toEqual([
+    { key: "zone-request-1", zone: "MALE" },
+    { key: "zone-request-2", zone: "FEMALE" },
+    { key: "zone-request-2", zone: "FEMALE" },
+  ])
+  model.dispose()
 })

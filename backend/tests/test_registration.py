@@ -158,7 +158,7 @@ def test_expired_registration_does_not_consume_phone(client, db, wechat):
 def test_real_member_can_create_ticket_without_client_member_id(client, wechat):
     from datetime import date, timedelta
     body = register(client).json()
-    result = client.post('/api/v1/tickets/orders', headers=headers(body), json={
+    result = client.post('/api/v1/tickets/orders', headers=headers(body), json={"contact_phone": "13800138000",
         'visit_date': str(date.today() + timedelta(days=1)), 'adult_count': 1, 'child_count': 0})
     assert result.status_code == 201
     assert client.get('/api/v1/orders', headers=headers(body)).json()[0]['order_no'] == result.json()['order_no']

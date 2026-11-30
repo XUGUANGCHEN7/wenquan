@@ -45,7 +45,7 @@ def booking_dict(booking: PrivateBooking, order: Order, room_use: RoomUse | None
             "ticket_no": f"PV-{booking.id}" if issued else None,
             "voucher_status": ("USED" if booking.status in ("IN_USE", "COMPLETED") else "UNUSED") if issued else None,
             "slot_indices": booking.slot_indices, "expected_arrival_at": booking.expected_arrival_at,
-            "start_at": booking.start_at, "end_at": booking.end_at, "cleaning_end_at": booking.cleaning_end_at,
+            "start_at": booking.start_at, "end_at": booking.end_at,
             "expires_at": booking.expires_at, "booking_status": booking.status,
             "room_number": room_use.room.number if room_use else None}
 

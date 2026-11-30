@@ -63,6 +63,9 @@ def seed_development_data(session: Session) -> None:
             session.add(RoomQrCode(id=f"qr-{number:02d}", code=code, room_id=f"room-{number:02d}"))
     if session.get(Merchant, "merchant-spring") is None:
         session.add(Merchant(id="merchant-spring", name="山泉食坊"))
+        # These objects use foreign-key IDs without ORM relationships; persist
+        # each parent before adding dependent rows on databases enforcing FKs.
+        session.flush()
         session.add_all([
             MenuItem(id="menu-noodles", merchant_id="merchant-spring", name="暖汤荞麦面",
                      description="山泉高汤 · 时蔬 · 溏心蛋", category="主食套餐", price_cents=3_800, stock=100),
@@ -83,11 +86,14 @@ def seed_development_data(session: Session) -> None:
             id="booking-demo-room-use", order_id=order.id, member_id=member.id, internal_room_id="room-01",
             visit_date=now.date(), slot_indices=[0], slot_count=1, unit_price_cents=12_000,
             start_at=now - timedelta(minutes=15), end_at=now + timedelta(minutes=105),
-            cleaning_end_at=now + timedelta(minutes=135), expected_arrival_at=now - timedelta(minutes=15),
+            expected_arrival_at=now - timedelta(minutes=15),
             status="IN_USE", created_at=now - timedelta(minutes=20), expires_at=now, confirmed_at=now,
         )
         use = RoomUse(id="room-use-demo", booking_id=booking.id, room_id="room-01", member_id=member.id,
-                      actual_start_at=now - timedelta(minutes=15), actual_end_at=now + timedelta(minutes=105),
-                      cleaning_end_at=now + timedelta(minutes=135))
-        session.add_all([order, booking, use])
+                      actual_start_at=now - timedelta(minutes=15), actual_end_at=now + timedelta(minutes=105))
+        session.add(order)
+        session.flush()
+        session.add(booking)
+        session.flush()
+        session.add(use)
     session.commit()

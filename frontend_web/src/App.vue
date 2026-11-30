@@ -39,7 +39,8 @@ const groups: NavGroup[] = [
   {
     label: "规则配置",
     items: [
-      { path: "/settings", label: "价格配置 / 充值活动", mark: "规", roles: ["admin"] },
+      { path: "/settings", label: "价格配置", mark: "价", roles: ["admin"] },
+      { path: "/recharge-activities", label: "充值活动", mark: "充", roles: ["admin"] },
     ],
   },
   {

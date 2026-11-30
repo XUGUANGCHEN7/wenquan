@@ -91,8 +91,7 @@ def board(auth: DeskAuth, session: Session = Depends(get_db)):
         result.append({"id": room.id, "number": room.number, "status": status,
                        "maintenance": maintenance,
                        "room_use_id": use.id if use else None, "booking_id": use.booking_id if use else None,
-                       "actual_end_at": use.actual_end_at if use else None,
-                       "cleaning_end_at": use.cleaning_end_at if use else None})
+                       "actual_end_at": use.actual_end_at if use else None})
     return result
 
 
@@ -114,7 +113,7 @@ def assign(booking_id: str, payload: AssignRequest, request: Request,
                                      request_id=request.state.request_id, room_id=payload.room_id)
     if use is None:
         session.commit()
-        raise ApiError(409, "ASSIGNMENT_CONFLICT", "No room can cover the delayed use and cleaning interval")
+        raise ApiError(409, "ASSIGNMENT_CONFLICT", "No room can cover the delayed use interval")
     if payload.binding_id:
         binding = session.get(CardBinding, payload.binding_id, with_for_update=True)
         if binding is None or binding.status != "BOUND":
@@ -122,7 +121,7 @@ def assign(booking_id: str, payload: AssignRequest, request: Request,
         binding.room_use_id = use.id
     session.commit()
     return {"room_use_id": use.id, "room_number": use.room.number, "status": use.status,
-            "actual_end_at": use.actual_end_at, "cleaning_end_at": use.cleaning_end_at}
+            "actual_end_at": use.actual_end_at}
 
 
 @router.post("/uses/{room_use_id}/finish")
@@ -133,21 +132,6 @@ def finish(room_use_id: str, payload: ReasonRequest, request: Request,
     session.commit()
     return {"room_use_id": use.id, "status": use.status}
 
-
-@router.post("/uses/{room_use_id}/cleaning/start")
-def cleaning_start(room_use_id: str, request: Request, auth: DeskAuth, session: Session = Depends(get_db)):
-    record = RoomService.start_cleaning(session, room_use_id, operator=auth.role,
-                                        request_id=request.state.request_id)
-    session.commit()
-    return {"room_use_id": room_use_id, "status": "CLEANING", "started_at": record.started_at}
-
-
-@router.post("/uses/{room_use_id}/cleaning/complete")
-def cleaning_complete(room_use_id: str, request: Request, auth: DeskAuth, session: Session = Depends(get_db)):
-    record = RoomService.complete_cleaning(session, room_use_id, operator=auth.role,
-                                           request_id=request.state.request_id)
-    session.commit()
-    return {"room_use_id": room_use_id, "status": "COMPLETED", "completed_at": record.completed_at}
 
 
 @router.post("/blocks", status_code=201)

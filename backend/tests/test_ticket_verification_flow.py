@@ -11,7 +11,7 @@ def pay(client, order_no, member_headers):
 
 
 def test_public_ticket_number_frontdesk_first_use_and_repeat(client, member_headers, frontdesk_headers):
-    order = client.post("/api/v1/tickets/orders", headers=member_headers, json={
+    order = client.post("/api/v1/tickets/orders", headers=member_headers, json={"contact_phone": "13800138000",
         "visit_date": str(date.today()), "adult_count": 1, "child_count": 0}).json()
     path = f"/api/v1/tickets/orders/{order['order_no']}"
     assert client.get(path, headers=member_headers).json()["tickets"] == []
@@ -68,7 +68,7 @@ def test_private_voucher_frontdesk_first_use_and_repeat(client, member_headers, 
 
 
 def test_member_refund_requires_review_and_blocks_admission(client, member_headers, frontdesk_headers, finance_headers):
-    order = client.post("/api/v1/tickets/orders", headers=member_headers, json={
+    order = client.post("/api/v1/tickets/orders", headers=member_headers, json={"contact_phone": "13800138000",
         "visit_date": str(date.today()), "adult_count": 1, "child_count": 0}).json()
     pay(client, order["order_no"], member_headers)
     detail = client.get(f"/api/v1/tickets/orders/{order['order_no']}", headers=member_headers).json()
@@ -101,7 +101,7 @@ def test_member_refund_requires_review_and_blocks_admission(client, member_heade
 
 
 def test_used_ticket_cannot_request_refund(client, member_headers, frontdesk_headers):
-    order = client.post("/api/v1/tickets/orders", headers=member_headers, json={
+    order = client.post("/api/v1/tickets/orders", headers=member_headers, json={"contact_phone": "13800138000",
         "visit_date": str(date.today()), "adult_count": 1, "child_count": 0}).json()
     pay(client, order["order_no"], member_headers)
     ticket_no = client.get(f"/api/v1/tickets/orders/{order['order_no']}", headers=member_headers).json()["tickets"][0]["ticket_no"]
@@ -149,7 +149,7 @@ def test_balance_refund_only_moves_funds_after_approval(client, db, member_heade
     WalletService.credit(db, "member-demo", 10000, 0, "review-test-credit")
     db.commit()
     original = client.get("/api/v1/wallet/balance", headers=member_headers).json()["available_cents"]
-    order = client.post("/api/v1/tickets/orders", headers=member_headers, json={
+    order = client.post("/api/v1/tickets/orders", headers=member_headers, json={"contact_phone": "13800138000",
         "visit_date": str(date.today()), "adult_count": 1, "child_count": 0}).json()
     assert client.post(f"/api/v1/orders/{order['order_no']}/payments", headers=member_headers, json={"method": "balance"}).status_code == 201
     after_payment = original - order["amount_cents"]

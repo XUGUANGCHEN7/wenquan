@@ -14,8 +14,8 @@ export function parseYuanToCents(value: string | number): number | null {
 }
 
 const statuses: Record<string, string> = {
-  FREE: "空闲", ACTIVE: "使用中", IN_USE: "使用中", PENDING_CLEANING: "暂不可用",
-  CLEANING: "暂不可用", COMPLETED: "已完成", MAINTENANCE: "维护中", PAID: "已支付",
+  FREE: "空闲", ACTIVE: "使用中", IN_USE: "使用中", DISABLED: "停用",
+  AWAITING_CARD_CLEAR: "等待清卡", COMPLETED: "已完成", MAINTENANCE: "维护中", PAID: "已支付",
   PENDING: "待处理", SUCCESS: "成功", FAILED: "失败", UNKNOWN: "结果未知",
   QUEUED: "待接单", ACCEPTED: "已接单", PREPARING: "制作中", DELIVERED: "已送达",
   EXCEPTION: "人工异常", CONFLICT: "占用冲突", BOUND: "已绑定", ISSUING: "发卡中",

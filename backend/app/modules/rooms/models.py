@@ -40,7 +40,6 @@ class PrivateBooking(Base):
     unit_price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
     start_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     end_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
-    cleaning_end_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     expected_arrival_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     contact_phone: Mapped[str | None] = mapped_column(String(24), nullable=True)
     status: Mapped[str] = mapped_column(String(24), index=True, default="HELD", nullable=False)
@@ -58,7 +57,6 @@ class RoomUse(Base):
     member_id: Mapped[str] = mapped_column(ForeignKey("members.id"), index=True, nullable=False)
     actual_start_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     actual_end_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
-    cleaning_end_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     status: Mapped[str] = mapped_column(String(24), index=True, default="ACTIVE", nullable=False)
     room: Mapped[Room] = relationship(lazy="joined")
 
@@ -75,14 +73,3 @@ class RoomExtension(Base):
     status: Mapped[str] = mapped_column(String(24), default="PENDING", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
     applied_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-
-
-class CleaningRecord(Base):
-    __tablename__ = "cleaning_records"
-
-    id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    room_use_id: Mapped[str] = mapped_column(ForeignKey("room_uses.id"), unique=True, nullable=False)
-    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id"), index=True, nullable=False)
-    started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    operator: Mapped[str] = mapped_column(String(96), nullable=False)

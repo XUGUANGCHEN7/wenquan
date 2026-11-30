@@ -1,1 +1,1 @@
-"""Private-room inventory, actual use, cleaning, and maintenance."""
+"""Private-room inventory, actual use, and maintenance."""

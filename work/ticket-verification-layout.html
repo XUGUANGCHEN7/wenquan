@@ -1,0 +1,168 @@
+<div id="ticket-layout-demo" class="viz-carousel viz-dotted-background" aria-label="票券核验合并排版方案" data-previous-label="上一个方案" data-next-label="下一个方案">
+  <section class="ticket-stage" data-variant="通栏票券表（推荐）" aria-label="顶部查单，下方通栏选票与分柜">
+    <div class="ticket-panel">
+      <header class="ticket-heading"><h2>票券订单核验</h2><span class="sample-label">排版示意 · 示例数据</span></header>
+      <form class="ticket-search"><label>票券号 / 订单号 / 扫码内容<input value="TK202612010001" aria-label="查询示例订单" /></label><button type="submit" class="secondary">查询订单</button></form>
+      <div class="ticket-content">
+        <section class="ticket-overview" aria-label="所属订单">
+          <div class="order-title"><strong>TK202612010001</strong><span class="tag paid">已支付</span><span class="order-amount">¥77.00</span></div>
+          <p class="order-caption">示例会员 · 预留电话 138****0000 · 微信支付</p>
+          <p class="order-caption">工作日票 · 有效期至 2026/12/30 16:00</p>
+          <details class="order-extra"><summary>订单详情</summary><p>创建 2026/11/30 16:00 · 支付 2026/11/30 16:00</p></details>
+        </section>
+        <section class="ticket-selection" aria-label="勾选票券与选择柜区">
+          <div class="section-heading"><h3>勾选票券与选择柜区</h3><button type="button" class="text-button refresh-lockers">刷新柜位</button></div>
+          <p class="available-count">男柜区空闲 36 个 · 女柜区空闲 42 个</p>
+          <table class="ticket-table"><thead><tr><th><input type="checkbox" class="choose-all" aria-label="全选可核销票券" /></th><th>票券号 / 类型</th><th>价格</th><th>状态</th><th>本次柜区</th></tr></thead><tbody>
+            <tr data-price="29"><td><input type="checkbox" class="choose-ticket" aria-label="选择示例成人票" /></td><td><span class="ticket-code">TC-DEMO-001</span><span class="ticket-category">成人票</span></td><td>¥29.00</td><td><span class="tag unused">待使用</span></td><td><select class="choose-zone" aria-label="示例成人票柜区" disabled><option value="">选择柜区</option><option value="MALE">男柜区</option><option value="FEMALE">女柜区</option></select></td></tr>
+            <tr data-price="19"><td><input type="checkbox" class="choose-ticket" aria-label="选择示例儿童票" /></td><td><span class="ticket-code">TC-DEMO-002</span><span class="ticket-category">儿童票</span></td><td>¥19.00</td><td><span class="tag unused">待使用</span></td><td><select class="choose-zone" aria-label="示例儿童票柜区" disabled><option value="">选择柜区</option><option value="MALE">男柜区</option><option value="FEMALE">女柜区</option></select></td></tr>
+            <tr class="used-row"><td><input type="checkbox" aria-label="示例已核销票券不可选" disabled /></td><td><span class="ticket-code">TC-DEMO-003</span><span class="ticket-category">成人票</span></td><td>¥29.00</td><td><span class="tag used">已核销</span></td><td><span class="no-allocation">—</span></td></tr>
+          </tbody></table>
+          <p class="allocation-note">勾选后选择柜区，确认核销时按顺序自动分柜，成功后显示实际柜号。</p>
+        </section>
+      </div>
+      <footer class="ticket-footer">
+        <label class="reason-field">核验原因 / 记录<textarea rows="2" maxlength="500">前台人工核对票券与身份</textarea></label>
+        <div class="confirm-line"><div><strong class="selected-summary" aria-live="polite">已选 0 张 · 票面金额 ¥0.00</strong><p class="confirm-note">仅核销勾选票券；状态或柜位不符时整批不核销。</p></div><button type="button" class="primary confirm-tickets" disabled>确认核销并自动分柜</button></div>
+      </footer>
+      <p class="ticket-result" aria-live="polite"></p>
+    </div>
+  </section>
+  <section class="ticket-stage" data-variant="左侧订单 · 右侧票券" aria-label="顶部查单，左侧订单摘要，右侧票券与分柜" hidden>
+    <div class="ticket-panel side-panel">
+      <header class="ticket-heading"><h2>票券订单核验</h2><span class="sample-label">排版示意 · 示例数据</span></header>
+      <form class="ticket-search"><label>票券号 / 订单号 / 扫码内容<input value="TK202612010001" aria-label="查询示例订单" /></label><button type="submit" class="secondary">查询订单</button></form>
+      <div class="ticket-content">
+        <section class="ticket-overview" aria-label="所属订单">
+          <h3>核对订单</h3>
+          <div class="order-title"><strong>TK202612010001</strong><span class="tag paid">已支付</span></div>
+          <div class="order-amount">¥77.00</div>
+          <p class="order-caption">示例会员</p><p class="order-caption">预留电话 138****0000</p><p class="order-caption">微信支付</p><p class="order-caption">工作日票</p><p class="order-caption">有效期至 2026/12/30 16:00</p>
+          <details class="order-extra"><summary>订单详情</summary><p>创建 2026/11/30 16:00<br />支付 2026/11/30 16:00</p></details>
+        </section>
+        <section class="ticket-selection" aria-label="勾选票券与选择柜区">
+          <div class="section-heading"><h3>勾选票券与选择柜区</h3><button type="button" class="text-button refresh-lockers">刷新柜位</button></div>
+          <p class="available-count">男柜区空闲 36 个 · 女柜区空闲 42 个</p>
+          <table class="ticket-table"><thead><tr><th><input type="checkbox" class="choose-all" aria-label="全选可核销票券" /></th><th>票券号 / 类型</th><th>价格</th><th>状态</th><th>本次柜区</th></tr></thead><tbody>
+            <tr data-price="29"><td><input type="checkbox" class="choose-ticket" aria-label="选择示例成人票" /></td><td><span class="ticket-code">TC-DEMO-001</span><span class="ticket-category">成人票</span></td><td>¥29.00</td><td><span class="tag unused">待使用</span></td><td><select class="choose-zone" aria-label="示例成人票柜区" disabled><option value="">选择柜区</option><option value="MALE">男柜区</option><option value="FEMALE">女柜区</option></select></td></tr>
+            <tr data-price="19"><td><input type="checkbox" class="choose-ticket" aria-label="选择示例儿童票" /></td><td><span class="ticket-code">TC-DEMO-002</span><span class="ticket-category">儿童票</span></td><td>¥19.00</td><td><span class="tag unused">待使用</span></td><td><select class="choose-zone" aria-label="示例儿童票柜区" disabled><option value="">选择柜区</option><option value="MALE">男柜区</option><option value="FEMALE">女柜区</option></select></td></tr>
+            <tr class="used-row"><td><input type="checkbox" aria-label="示例已核销票券不可选" disabled /></td><td><span class="ticket-code">TC-DEMO-003</span><span class="ticket-category">成人票</span></td><td>¥29.00</td><td><span class="tag used">已核销</span></td><td><span class="no-allocation">—</span></td></tr>
+          </tbody></table>
+          <p class="allocation-note">勾选后选择柜区，确认核销时按顺序自动分柜，成功后显示实际柜号。</p>
+        </section>
+      </div>
+      <footer class="ticket-footer">
+        <label class="reason-field">核验原因 / 记录<textarea rows="2" maxlength="500">前台人工核对票券与身份</textarea></label>
+        <div class="confirm-line"><div><strong class="selected-summary" aria-live="polite">已选 0 张 · 票面金额 ¥0.00</strong><p class="confirm-note">仅核销勾选票券；状态或柜位不符时整批不核销。</p></div><button type="button" class="primary confirm-tickets" disabled>确认核销并自动分柜</button></div>
+      </footer>
+      <p class="ticket-result" aria-live="polite"></p>
+    </div>
+  </section>
+</div>
+<style>
+#ticket-layout-demo{color-scheme:light dark;--ticket-bg:light-dark(#fffdf8,#212720);--ticket-ink:light-dark(#273c32,#e3e9e1);--ticket-muted:light-dark(#627166,#b4c0b3);--ticket-line:light-dark(#dfdfd4,#495143);--ticket-green:light-dark(#245d46,#b9ddbc);--ticket-pale:light-dark(#e8f1e8,#304a35);--ticket-button:light-dark(#295e48,#b6d4af);--ticket-button-text:light-dark(#fff,#1c3020);--ticket-input:light-dark(#fff,#2b3229);--ticket-gray:light-dark(#eeeae2,#393d38);font:14px/1.6 "Microsoft YaHei",system-ui,sans-serif;color:var(--ticket-ink)}
+#ticket-layout-demo *{box-sizing:border-box}
+#ticket-layout-demo .ticket-stage{padding:18px 0;min-height:810px}
+#ticket-layout-demo .ticket-panel{padding:24px;border:1px solid var(--ticket-line);border-radius:16px;background:var(--ticket-bg)}
+#ticket-layout-demo h2{font-size:19px;font-weight:500;margin:0}
+#ticket-layout-demo h3{font-size:14px;font-weight:500;margin:0}
+#ticket-layout-demo .ticket-heading,#ticket-layout-demo .section-heading,#ticket-layout-demo .confirm-line,#ticket-layout-demo .order-title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#ticket-layout-demo .ticket-heading{margin-bottom:20px}
+#ticket-layout-demo .sample-label{font-size:12px;color:var(--ticket-muted)}
+#ticket-layout-demo .ticket-search{display:flex;align-items:end;gap:12px}
+#ticket-layout-demo label{display:grid;gap:6px;min-width:0;font-size:12px}
+#ticket-layout-demo .ticket-search label{flex:1}
+#ticket-layout-demo input:not([type="checkbox"]),#ticket-layout-demo textarea,#ticket-layout-demo select{display:block;width:100%;min-width:0;padding:9px 10px;border:1px solid var(--ticket-line);border-radius:8px;background:var(--ticket-input);color:var(--ticket-ink);font:inherit}
+#ticket-layout-demo textarea{resize:vertical}
+#ticket-layout-demo button{font:inherit;padding:10px 14px;border:1px solid var(--ticket-line);border-radius:8px;color:var(--ticket-green);background:var(--ticket-bg)}
+#ticket-layout-demo button:disabled,#ticket-layout-demo select:disabled{opacity:.48;cursor:not-allowed}
+#ticket-layout-demo .primary{color:var(--ticket-button-text);background:var(--ticket-button);border-color:var(--ticket-button)}
+#ticket-layout-demo .ticket-overview{margin-top:22px;padding-top:20px;border-top:1px solid var(--ticket-line)}
+#ticket-layout-demo .order-title{justify-content:flex-start}
+#ticket-layout-demo .order-title strong{overflow-wrap:anywhere;font-size:13px;font-weight:500}
+#ticket-layout-demo .order-amount{color:var(--ticket-green);font-weight:500}
+#ticket-layout-demo .order-caption{color:var(--ticket-muted);font-size:12px;margin:7px 0}
+#ticket-layout-demo .order-extra{font-size:12px;color:var(--ticket-muted);margin-top:10px}
+#ticket-layout-demo .order-extra p{margin:8px 0}
+#ticket-layout-demo .ticket-selection{margin-top:20px}
+#ticket-layout-demo .text-button{padding:0;border:0;background:transparent;font-size:12px}
+#ticket-layout-demo .available-count{font-size:12px;color:var(--ticket-muted);margin:8px 0 12px}
+#ticket-layout-demo .ticket-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}
+#ticket-layout-demo th,#ticket-layout-demo td{text-align:left;padding:12px 5px;border-bottom:1px solid var(--ticket-line);overflow-wrap:anywhere;vertical-align:middle}
+#ticket-layout-demo th{color:var(--ticket-muted);font-weight:400}
+#ticket-layout-demo th:first-child{width:30px}
+#ticket-layout-demo th:nth-child(2){width:30%}
+#ticket-layout-demo th:nth-child(3){width:15%}
+#ticket-layout-demo th:nth-child(4){width:17%}
+#ticket-layout-demo input[type="checkbox"]{width:17px;height:17px;margin:0;accent-color:var(--ticket-button)}
+#ticket-layout-demo .ticket-code{display:block;font-family:Consolas,monospace}
+#ticket-layout-demo .ticket-category{display:block;color:var(--ticket-muted);margin-top:3px}
+#ticket-layout-demo .tag{display:inline-flex;align-items:center;justify-content:center;border-radius:6px;padding:3px 7px;font-size:12px;white-space:nowrap;background:var(--ticket-pale);color:var(--ticket-green)}
+#ticket-layout-demo .tag.used{background:var(--ticket-gray);color:var(--ticket-muted)}
+#ticket-layout-demo .used-row{color:var(--ticket-muted)}
+#ticket-layout-demo .allocation-note,#ticket-layout-demo .confirm-note{font-size:12px;color:var(--ticket-muted);margin:12px 0 0}
+#ticket-layout-demo .ticket-footer{border-top:1px solid var(--ticket-line);margin-top:20px;padding-top:18px}
+#ticket-layout-demo .reason-field{margin-bottom:18px}
+#ticket-layout-demo .selected-summary{font-size:14px;font-weight:500}
+#ticket-layout-demo .confirm-note{margin-top:5px}
+#ticket-layout-demo .ticket-result{margin:16px 0 0;color:var(--ticket-green);font-size:13px}
+#ticket-layout-demo .ticket-result:empty{display:none}
+#ticket-layout-demo .side-panel .ticket-content{display:grid;grid-template-columns:minmax(150px,.8fr) minmax(0,1.8fr);gap:22px;border-top:1px solid var(--ticket-line);margin-top:22px;padding-top:20px}
+#ticket-layout-demo .side-panel .ticket-overview{border:0;margin:0;padding:0}
+#ticket-layout-demo .side-panel .ticket-selection{margin:0;padding-left:20px;border-left:1px solid var(--ticket-line);min-width:0}
+#ticket-layout-demo .side-panel .order-title{margin-top:14px}
+#ticket-layout-demo .side-panel .order-amount{margin:16px 0}
+@media(max-width:620px){#ticket-layout-demo .ticket-panel{padding:18px}#ticket-layout-demo .ticket-search{flex-wrap:wrap}#ticket-layout-demo .ticket-search label{flex-basis:100%}#ticket-layout-demo .side-panel .ticket-content{grid-template-columns:1fr}#ticket-layout-demo .side-panel .ticket-selection{padding:18px 0 0;border-left:0;border-top:1px solid var(--ticket-line)}#ticket-layout-demo .confirm-line>button{width:100%}#ticket-layout-demo .ticket-stage{min-height:1080px}#ticket-layout-demo .ticket-table thead{display:none}#ticket-layout-demo .ticket-table tbody{display:grid;gap:12px}#ticket-layout-demo .ticket-table tr{display:grid;grid-template-columns:28px minmax(0,1fr) auto;border-bottom:1px solid var(--ticket-line);padding-bottom:10px}#ticket-layout-demo .ticket-table td{border:0;padding:6px 0}#ticket-layout-demo .ticket-table td:first-child{grid-row:1/3}#ticket-layout-demo .ticket-table td:nth-child(4){grid-column:2}#ticket-layout-demo .ticket-table td:last-child{grid-column:2/-1}#ticket-layout-demo select{font-size:16px}}
+</style>
+<script>
+(() => {
+  const root = document.getElementById('ticket-layout-demo');
+  for (const panel of root.querySelectorAll('.ticket-panel')) {
+    const rows = [...panel.querySelectorAll('tr[data-price]')];
+    const selectAll = panel.querySelector('.choose-all');
+    const summary = panel.querySelector('.selected-summary');
+    const confirm = panel.querySelector('.confirm-tickets');
+    const result = panel.querySelector('.ticket-result');
+    const reason = panel.querySelector('textarea');
+    function update() {
+      const selected = rows.filter(row => row.querySelector('.choose-ticket').checked);
+      let total = 0;
+      for (const row of rows) {
+        const selectedRow = row.querySelector('.choose-ticket').checked;
+        row.querySelector('.choose-zone').disabled = !selectedRow;
+        if (selectedRow) total += Number(row.dataset.price);
+      }
+      selectAll.checked = selected.length === rows.length;
+      selectAll.indeterminate = selected.length > 0 && selected.length < rows.length;
+      summary.textContent = `已选 ${selected.length} 张 · 票面金额 ¥${total.toFixed(2)}`;
+      confirm.disabled = !selected.length || !reason.value.trim() || selected.some(row => !row.querySelector('.choose-zone').value);
+      confirm.textContent = `确认核销并自动分柜 ${selected.length} 张`;
+      result.textContent = '';
+    }
+    for (const row of rows) {
+      row.querySelector('.choose-ticket').addEventListener('change', update);
+      row.querySelector('.choose-zone').addEventListener('change', update);
+    }
+    reason.addEventListener('input', update);
+    selectAll.addEventListener('change', () => {
+      for (const row of rows) row.querySelector('.choose-ticket').checked = selectAll.checked;
+      update();
+    });
+    panel.querySelector('form').addEventListener('submit', event => {
+      event.preventDefault();
+      for (const row of rows) {
+        row.querySelector('.choose-ticket').checked = false;
+        row.querySelector('.choose-zone').value = '';
+      }
+      update(); result.textContent = '已展示示例订单，请勾选本次需要核销的票券。';
+    });
+    panel.querySelector('.refresh-lockers').addEventListener('click', () => {
+      result.textContent = '示例柜位：男柜区空闲 36 个，女柜区空闲 42 个。';
+    });
+    confirm.addEventListener('click', () => {
+      result.textContent = '示意：核销成功后，在下方本次核验记录中展示每张票对应的柜号。';
+    });
+    update();
+  }
+})();
+</script>

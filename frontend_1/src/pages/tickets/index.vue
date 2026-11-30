@@ -16,6 +16,8 @@ const childPrice = computed(() => product.value?.child_cents || 0)
 const adultDisplay = computed(() => formatMoney(adultPrice.value))
 const childDisplay = computed(() => formatMoney(childPrice.value))
 const paymentMethod = ref("WECHAT")
+const contactPhone = ref("")
+const phoneValid = computed(() => /^1[3-9][0-9]{9}$/.test(contactPhone.value.trim()))
 const submitting = ref(false)
 const loading = ref(true)
 
@@ -57,11 +59,13 @@ async function submit() {
     uni.showToast({ title: "请选择购票人数", icon: "none" })
     return
   }
+  if (!phoneValid.value) { uni.showToast({ title: "请输入有效的11位手机号", icon: "none" }); return }
   submitting.value = true
   try {
     const order = await request("/tickets/orders", {
       method: "POST",
       data: {
+        contact_phone: contactPhone.value.trim(),
         day_type: dayType.value,
         adult_count: adult.value,
         child_count: child.value,
@@ -162,9 +166,11 @@ async function submit() {
       </view>
     </view>
 
+    <view class="form-section"><text>预留手机号 *</text><input v-model="contactPhone" type="number" maxlength="11" placeholder="请输入11位手机号" :disabled="submitting" style="margin-top:24rpx;height:80rpx;padding:0 20rpx;background:#fff;border:1px solid #d7ded8;border-radius:14rpx" /></view>
+
     <view class="bottom-bar">
       <view><text>合计</text><text class="total"><text>¥</text>{{ total }}</text></view>
-      <button :loading="submitting" :disabled="loading || submitting || !!priceError || !product" @tap="submit">{{ submitting ? "正在确认" : "确认购票" }}</button>
+      <button :loading="submitting" :disabled="loading || submitting || !!priceError || !product || !phoneValid" @tap="submit">{{ submitting ? "正在确认" : "确认购票" }}</button>
     </view>
   </view>
 </template>

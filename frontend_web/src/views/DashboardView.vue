@@ -19,7 +19,7 @@ const canViewRooms = computed(() => auth.role === "frontdesk" || auth.role === "
 const canViewSummary = computed(() => auth.role !== "merchant")
 const exceptionCount = computed(() => exceptions.value
   ? Object.values(exceptions.value).reduce((total, list) => total + list.length, 0) : 0)
-const occupied = computed(() => rooms.value.filter((room) => ["ACTIVE", "IN_USE", "PENDING_CLEANING", "CLEANING"].includes(room.status)).length)
+const occupied = computed(() => rooms.value.filter((room) => ["ACTIVE", "IN_USE"].includes(room.status)).length)
 
 async function load() {
   loading.value = true

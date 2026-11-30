@@ -1,6 +1,6 @@
 from datetime import date, datetime, time, timedelta
 from hashlib import sha256
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
@@ -39,6 +39,8 @@ class PrivateVerificationRequest(VerificationRequest):
 
 
 class BatchVerificationRequest(BaseModel):
+    locker_assignments: dict[str, str] = Field(default_factory=dict)
+    locker_zones: dict[str, Literal["MALE", "FEMALE"]] = Field(default_factory=dict)
     order_no: str = Field(min_length=1, max_length=80)
     ticket_nos: list[Annotated[str, Field(min_length=1, max_length=80)]] = Field(min_length=1, max_length=40)
     request_id: str = Field(min_length=4, max_length=64)
@@ -130,6 +132,8 @@ def admit_batch(payload: BatchVerificationRequest, auth: DeskAuth, session: Sess
     selected = sorted(payload.ticket_nos)
     if len(set(selected)) != len(selected):
         raise ApiError(422, "DUPLICATE_TICKET", "不能重复勾选同一张票券")
+    if payload.locker_zones and (set(payload.locker_zones) != set(selected) or payload.locker_assignments):
+        raise ApiError(422, "LOCKER_ZONE_SELECTION_INVALID", "请为每张已选票券选择柜区，不可同时手选柜号")
     order = session.scalar(select(Order).where(Order.order_no == payload.order_no).with_for_update())
     if order is None or order.order_type != "TICKET":
         raise ApiError(404, "TICKET_ORDER_NOT_FOUND", "公共票订单不存在")
@@ -138,6 +142,8 @@ def admit_batch(payload: BatchVerificationRequest, auth: DeskAuth, session: Sess
     def replay(existing):
         if existing.order_id != order_id or existing.ticket_nos != selected:
             raise ApiError(409, "BATCH_REQUEST_CONFLICT", "请求标识已用于其他订单或票券，请重新查询确认")
+        if existing.result.get("locker_zones", {}) != payload.locker_zones or (not payload.locker_zones and existing.result.get("locker_assignments", {}) != payload.locker_assignments):
+            raise ApiError(409, "BATCH_REQUEST_CONFLICT", "请求标识对应的柜位选择已改变")
         return existing.result
 
     existing = session.get(AdmissionBatch, payload.request_id)
@@ -153,6 +159,13 @@ def admit_batch(payload: BatchVerificationRequest, auth: DeskAuth, session: Sess
     if any(ticket.status != "UNUSED" for ticket in tickets):
         raise ApiError(409, "TICKET_NOT_ADMITTABLE", "部分票券已核销或失效，请刷新重选；整批未核销")
     try:
+        from app.modules.access.manual_lockers import assign_lockers, assign_lockers_by_zone
+        allocations = {}
+        assignments = payload.locker_assignments
+        if payload.locker_zones:
+            assignments, allocations = assign_lockers_by_zone(session, payload.locker_zones, tickets, auth.role, payload.request_id)
+        else:
+            assign_lockers(session, assignments, tickets, auth.role, payload.request_id)
         admissions = []
         for ticket_no in selected:
             item_id = sha256(f"bulk:{payload.request_id}:{ticket_no}".encode()).hexdigest()
@@ -165,6 +178,10 @@ def admit_batch(payload: BatchVerificationRequest, auth: DeskAuth, session: Sess
             Ticket.batch_id == order.business_id, Ticket.status == "UNUSED")) or 0
         result = {"order_no": order.order_no, "admitted_count": len(admissions), "admissions": admissions,
                   "remaining_tickets": remaining, "admitted_at": utcnow().isoformat()}
+        result["locker_assignments"] = assignments
+        if payload.locker_zones:
+            result["locker_zones"] = payload.locker_zones
+            result["locker_allocations"] = allocations
         session.add(AdmissionBatch(request_id=payload.request_id, order_id=order_id,
                                    ticket_nos=selected, result=result))
         session.commit()
@@ -247,11 +264,11 @@ def verify_private(payload: PrivateVerificationRequest, request: Request, auth: 
                                      actual_end=actual_end)
     if use is None:
         session.commit()
-        raise ApiError(409, "ASSIGNMENT_CONFLICT", "没有可覆盖完整使用与清洁区间的房间，请前台按规则处理")
+        raise ApiError(409, "ASSIGNMENT_CONFLICT", "没有可覆盖完整使用区间的房间，请前台按规则处理")
     audit(session, actor=auth.role, action="PRIVATE_BOOKING_VERIFIED", entity_type="room_use",
           entity_id=use.id, before="CONFIRMED", after=use.status, reason=payload.reason,
           request_id=payload.request_id)
     session.commit()
     return {"booking_id": booking.id, "room_use_id": use.id, "room_number": use.room.number,
             "status": use.status, "actual_end_at": use.actual_end_at,
-            "cleaning_end_at": use.cleaning_end_at, "already_verified": False}
+            "already_verified": False}

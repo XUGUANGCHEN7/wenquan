@@ -111,3 +111,13 @@ class DeviceService:
             elif result == "FAILED":
                 card.status = "QUARANTINED"
                 binding.status = "CLEAR_FAILED"
+            if result in ("SUCCEEDED", "FAILED") and locker.status == "AWAITING_CARD_CLEAR":
+                reservation = session.scalar(select(LockerReservation).where(
+                    LockerReservation.binding_id == binding.id))
+                if reservation is not None:
+                    reservation.status = "RELEASED"
+                locker.status = "FREE"
+                audit(session, actor=task.worker_id or task.operator, action="LOCKER_RELEASED",
+                      entity_type="locker", entity_id=locker.id, before="AWAITING_CARD_CLEAR",
+                      after="FREE", reason="Card recovery result recorded",
+                      request_id=f"release-{task.id}"[:64])

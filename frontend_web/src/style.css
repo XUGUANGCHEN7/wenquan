@@ -59,7 +59,7 @@ h1, h2, p { margin-top: 0; }
 .compact-metrics { padding: 0 0 22px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .status-badge { padding: 4px 8px; display: inline-flex; border-radius: 10px; color: #326d60; background: #e7f1ec; font-size: 10px; white-space: nowrap; }
 .status-badge[data-status="UNKNOWN"], .status-badge[data-status="FAILED"], .status-badge[data-status="EXCEPTION"], .status-badge[data-status="CONFLICT"], .status-badge[data-status="CLEAR_FAILED"] { color: var(--danger); background: #f8e8e3; }
-.status-badge[data-status="PENDING"], .status-badge[data-status="PENDING_CLEANING"], .status-badge[data-status="MAINTENANCE"] { color: var(--warn); background: #f8efe0; }
+.status-badge[data-status="PENDING"], .status-badge[data-status="MAINTENANCE"] { color: var(--warn); background: #f8efe0; }
 .data-state { margin: 0 34px 30px; padding: 38px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 16px; }
 .data-state.error { color: var(--danger); background: #fff8f5; }
 .data-state.error p { margin: 8px 0 16px; }
@@ -92,7 +92,6 @@ textarea { resize: vertical; }
 .room-chip { min-width: 75px; padding: 10px; display: grid; gap: 5px; border: 1px solid var(--line); border-radius: 10px; text-align: center; background: #f2f8f5; }
 .room-chip strong { font: 17px Georgia, serif; }
 .room-chip span { color: var(--muted); font-size: 9px; }
-.room-chip[data-status="PENDING_CLEANING"], .room-chip[data-status="CLEANING"] { background: #f8efe0; }
 .room-chip[data-status="ACTIVE"], .room-chip[data-status="IN_USE"], .room-chip[data-status="MAINTENANCE"] { background: #f8e8e3; }
 .operator-tag { padding: 4px 9px; border: 1px solid var(--line); border-radius: 10px; font-size: 10px !important; text-transform: uppercase; }
 .result-row { padding: 13px 0; display: flex; align-items: flex-start; gap: 11px; border-bottom: 1px solid var(--line); }
@@ -104,7 +103,6 @@ textarea { resize: vertical; }
 .room-board { padding: 0 34px 22px; display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 12px; }
 .room-tile { min-height: 158px; padding: 15px; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .room-tile[data-status="ACTIVE"], .room-tile[data-status="IN_USE"] { border-top: 4px solid var(--green); }
-.room-tile[data-status="PENDING_CLEANING"], .room-tile[data-status="CLEANING"] { border-top: 4px solid #d0a253; background: #fcf8ee; }
 .room-tile[data-status="MAINTENANCE"] { border-top: 4px solid var(--danger); }
 .room-tile-head { display: flex; align-items: center; justify-content: space-between; }
 .room-tile-head strong { font: 23px Georgia, serif; }

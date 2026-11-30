@@ -107,67 +107,73 @@ async function loadPurchases(page = purchasePage.value) {
 <template>
   <PageHeader eyebrow="PRIVATE ONSEN VERIFICATION" title="私汤核验与房态" description="扫描购票订单二维码或输入订单编号完成私汤核验；未支付、已使用或冲突订单不会被强行分房。" />
   <DataState :loading="loading" :error="error" :empty="false" @retry="load">
-    <div class="private-verification-layout">
-    <section class="panel private-verify-form">
-      <div class="panel-head"><h2>私汤订单核验</h2></div>
-      <form class="form-stack" @submit.prevent="verification.lookup">
+    <section class="panel private-verification-panel" aria-label="私汤订单核验">
+      <div class="panel-head"><h2>私汤订单核验</h2><span>查询订单 · 核对信息 · 绑定房间</span></div>
+      <form class="private-order-lookup" @submit.prevent="verification.lookup">
         <label>私汤订单二维码 / 订单号 / 票券号
           <input v-model="verifyCode" :disabled="verifyBusy || verification.state.lookupBusy" autocomplete="off" placeholder="聚焦后用扫码枪扫描，回车查询订单" />
         </label>
-        <p v-if="verifyError" class="form-error">{{ verifyError }}</p>
-        <p v-if="verifyNotice" class="success-note">{{ verifyNotice }}</p>
-        <button class="button primary lookup-order-button" :disabled="verifyBusy || verification.state.lookupBusy || !verifyCode.trim()">{{ verification.state.lookupBusy ? "正在查询所属订单…" : "查询所属订单 →" }}</button>
+        <button class="button secondary lookup-order-button" :disabled="verifyBusy || verification.state.lookupBusy || !verifyCode.trim()">{{ verification.state.lookupBusy ? "正在查询订单…" : "查询订单" }}</button>
       </form>
-    </section>
-    <section class="panel private-order-panel" aria-label="所属订单">
-      <div class="panel-head"><h2>所属订单</h2><span>核对订单 · 选择房间</span></div>
-      <div v-if="verification.state.order" class="private-order-details">
-        <div class="private-order-heading"><div><span class="muted">订单编号</span><strong class="private-order-number">{{ verification.state.order.order_no }}</strong></div><StatusBadge :status="verification.state.order.status" /></div>
-        <div class="private-order-amount">¥{{ formatMoney(verification.state.order.amount_cents) }}</div>
-        <dl class="private-order-fields">
-          <div><dt>所属会员</dt><dd>{{ verification.state.order.member?.nickname ?? '—' }}</dd></div>
-          <div><dt>预留电话</dt><dd>{{ verification.state.order.private_booking?.contact_phone || '未预留' }}</dd></div>
-          <template v-if="verification.state.order.private_booking">
-            <div><dt>预约日期</dt><dd>{{ verification.state.order.private_booking.visit_date }}</dd></div>
-            <div><dt>票券状态</dt><dd>{{ verification.state.order.private_booking.voucher_status === 'UNUSED' ? '待使用' : verification.state.order.private_booking.voucher_status === 'USED' ? '已核销' : '不可核销' }}</dd></div>
-            <div class="field-wide"><dt>预约时间</dt><dd>{{ formatDateTime(verification.state.order.private_booking.start_at) }} — {{ formatDateTime(verification.state.order.private_booking.end_at) }}</dd></div>
-            <div class="field-wide"><dt>私汤票券号</dt><dd class="mono">{{ verification.state.order.private_booking.ticket_no ?? '未签发' }}</dd></div>
-          </template>
-        </dl>
-        <template v-if="verification.state.order.private_booking">
-          <p v-if="verification.state.order.refund_application?.status === 'PENDING'" class="form-error">退款审核中，暂停核销</p>
-          <div v-if="verification.eligible.value" class="private-room-selection form-stack">
-            <strong>本次使用时间</strong>
-            <div class="form-row">
-              <label>使用开始时间<input v-model="verification.state.startAt" type="datetime-local" :readonly="auth.role !== 'admin'" :disabled="verifyBusy" @change="verification.refreshRooms" /></label>
-              <label>使用结束时间<input v-model="verification.state.endAt" type="datetime-local" :readonly="auth.role !== 'admin'" :disabled="verifyBusy" @change="verification.refreshRooms" /></label>
+      <p v-if="verifyError" class="form-error verification-message" role="alert">{{ verifyError }}</p>
+      <p v-if="verifyNotice" class="success-note verification-message" role="status">{{ verifyNotice }}</p>
+      <template v-if="verification.state.order">
+        <div class="private-order-columns">
+          <section class="private-order-summary" aria-label="所属订单">
+            <div class="private-order-heading"><h3>核对订单</h3><StatusBadge :status="verification.state.order.status" /></div>
+            <strong class="private-order-number">{{ verification.state.order.order_no }}</strong>
+            <dl class="private-order-fields">
+              <div><dt>订单金额</dt><dd class="private-order-amount">¥{{ formatMoney(verification.state.order.amount_cents) }}</dd></div>
+              <div v-if="verification.state.order.private_booking"><dt>票券状态</dt><dd>{{ verification.state.order.private_booking.voucher_status === 'UNUSED' ? '待使用' : verification.state.order.private_booking.voucher_status === 'USED' ? '已核销' : '不可核销' }}</dd></div>
+              <div><dt>所属会员</dt><dd>{{ verification.state.order.member?.nickname ?? '—' }}</dd></div>
+              <div><dt>预留电话</dt><dd>{{ verification.state.order.private_booking?.contact_phone || '未预留' }}</dd></div>
+              <template v-if="verification.state.order.private_booking">
+                <div class="field-wide"><dt>预约时间</dt><dd>{{ formatDateTime(verification.state.order.private_booking.start_at) }} — {{ formatDateTime(verification.state.order.private_booking.end_at) }}</dd></div>
+              </template>
+            </dl>
+            <details v-if="verification.state.order.private_booking" :key="verification.state.order.order_no" class="private-ticket-details">
+              <summary>查看私汤票券号</summary><p class="mono">{{ verification.state.order.private_booking.ticket_no ?? '未签发' }}</p>
+            </details>
+            <p v-if="verification.state.order.refund_application?.status === 'PENDING'" class="form-error order-eligibility-note">退款审核中，暂停核销</p>
+            <p v-else-if="verification.state.order.refund_application?.status === 'APPROVED'" class="form-error order-eligibility-note">退款已获批准，暂停核销</p>
+            <p v-else-if="verification.state.order.status !== 'PAID'" class="form-error order-eligibility-note">订单尚未支付或已关闭，暂不可核销分房。</p>
+            <p v-else-if="verification.state.order.private_booking?.voucher_status === 'USED'" class="hint order-eligibility-note">该票券已核销，请在下方房态中查看对应房间。</p>
+          </section>
+          <section class="private-room-selection" aria-label="使用时间与房间">
+            <h3>使用时间与房间</h3>
+            <div v-if="verification.eligible.value" class="form-stack">
+              <div class="form-row">
+                <label>开始时间（北京时间）<input v-model="verification.state.startAt" type="datetime-local" :readonly="auth.role !== 'admin'" :disabled="verifyBusy" @change="verification.refreshRooms" /></label>
+                <label>结束时间（北京时间）<input v-model="verification.state.endAt" type="datetime-local" :readonly="auth.role !== 'admin'" :disabled="verifyBusy" @change="verification.refreshRooms" /></label>
+              </div>
+              <p class="hint">默认按票面时间录入，管理员可调整使用时间。调整后需重新选房；订单金额不自动调整。</p>
+              <p v-if="verification.timeError.value" class="form-error">{{ verification.timeError.value }}</p>
+              <div class="private-room-selection-head"><strong>选择绑定房间</strong><button type="button" class="button secondary compact" :disabled="verifyBusy || verification.state.roomsBusy" @click="verification.refreshRooms">{{ verification.state.roomsBusy ? '读取中…' : '刷新可用房间' }}</button></div>
+              <label>可绑定房间
+                <select v-model="verification.state.roomId" :disabled="verifyBusy || verification.state.roomsBusy || !verification.state.rooms.length">
+                  <option value="">{{ verification.state.roomsBusy ? '正在读取可用房间…' : '请选择要绑定的房间' }}</option>
+                  <option v-for="room in verification.state.rooms" :key="room.id" :value="room.id">{{ room.number }} 号房</option>
+                </select>
+              </label>
+              <p v-if="verification.state.roomError" class="form-error">{{ verification.state.roomError }}</p>
+              <p v-else-if="!verification.timeError.value && !verification.state.roomsBusy && !verification.state.rooms.length" class="form-error">当前没有可绑定的房间，请刷新或联系负责人处理。</p>
+              <p v-if="verification.state.assignment" class="hint">本次使用：{{ formatUseTime(verification.state.assignment.actual_start) }} — {{ formatUseTime(verification.state.assignment.actual_end_at) }}。</p>
             </div>
-            <p class="hint">默认按票面时间录入（北京时间），管理员可修改开始和结束时间。调整后需重新选房；订单金额不自动调整。</p>
-            <p v-if="verification.timeError.value" class="form-error">{{ verification.timeError.value }}</p>
-            <div class="private-room-selection-head"><strong>选择绑定房间</strong><button type="button" class="button secondary compact" :disabled="verifyBusy || verification.state.roomsBusy" @click="verification.refreshRooms">{{ verification.state.roomsBusy ? '读取中…' : '刷新可用房间' }}</button></div>
-            <label>可绑定房间
-              <select v-model="verification.state.roomId" :disabled="verifyBusy || verification.state.roomsBusy || !verification.state.rooms.length">
-                <option value="">{{ verification.state.roomsBusy ? '正在读取可用房间…' : '请选择要绑定的房间' }}</option>
-                <option v-for="room in verification.state.rooms" :key="room.id" :value="room.id">{{ room.number }} 号房</option>
-              </select>
-            </label>
-            <p v-if="verification.state.roomError" class="form-error">{{ verification.state.roomError }}</p>
-            <p v-else-if="!verification.timeError.value && !verification.state.roomsBusy && !verification.state.rooms.length" class="form-error">当前没有可绑定的房间，请刷新或联系负责人处理。</p>
-            <p v-if="verification.state.assignment" class="hint">本次使用：{{ formatUseTime(verification.state.assignment.actual_start) }} — {{ formatUseTime(verification.state.assignment.actual_end_at) }}。</p>
-            <label class="check-row"><input v-model="verification.state.selected" type="checkbox" :disabled="verifyBusy" /> 已核对本订单票券、使用时间及所选房间</label>
-            <button type="button" class="button primary" :disabled="!verification.canConfirm.value" @click="verifyPrivate">{{ verifyBusy ? '正在核验并绑定房间…' : '确认核销并绑定房间' }}</button>
-          </div>
-          <p v-else class="hint">此订单当前不可核销分房；请先确认支付、票券使用状态及退款状态。</p>
-        </template>
-      </div>
-      <div v-else-if="verifyResult" class="private-verification-success">
+            <p v-else class="hint">此订单当前不可核销分房；请先确认支付、票券使用状态及退款状态。</p>
+          </section>
+        </div>
+        <footer v-if="verification.eligible.value" class="private-verification-footer">
+          <label class="check-row"><input v-model="verification.state.selected" type="checkbox" :disabled="verifyBusy" /> 已核对本订单票券、使用时间及所选房间</label>
+          <button type="button" class="button primary" :disabled="!verification.canConfirm.value" @click="verifyPrivate">{{ verifyBusy ? '正在核验并绑定房间…' : '确认核销并绑定房间' }}</button>
+        </footer>
+      </template>
+      <div v-else-if="verifyResult" class="private-verification-success" role="status">
         <span class="muted">核销成功 · 已绑定房间</span><strong>{{ verifyResult.room_number }} 号房</strong>
         <p>{{ statusText(verifyResult.status || 'UNKNOWN') }} · 预计结束 {{ formatUseTime(verifyResult.actual_end_at) }}</p>
         <span class="mono">使用记录 {{ verifyResult.room_use_id }}</span>
       </div>
-      <div v-else class="private-order-empty"><strong>查询后在此查看所属订单</strong><p>左侧扫码或输入订单号，点击“查询所属订单”。</p><span>核对票券并选择房间后，再确认核销。</span></div>
+      <p v-else class="hint private-order-empty">{{ verification.state.lookupBusy ? '正在读取订单信息…' : '扫码或输入订单号查询，核对订单并选择房间后确认核销。' }}</p>
     </section>
-    </div>
     <div class="room-board">
       <article v-for="room in rooms" :key="room.id" class="room-tile" :data-status="room.status">
         <div class="room-tile-head"><strong>{{ room.number }}</strong><StatusBadge :status="room.status" /></div>
@@ -206,32 +212,49 @@ async function loadPurchases(page = purchasePage.value) {
 </template>
 
 <style scoped>
-.private-verification-layout { margin: 0 34px 22px; display: grid; grid-template-columns: minmax(300px, .85fr) minmax(0, 1.15fr); gap: 22px; align-items: start; }
-.room-maintenance-panel, .private-purchases-panel { margin: 0 34px 22px; }
+.private-verification-panel, .room-maintenance-panel, .private-purchases-panel { margin: 0 34px 22px; min-width: 0; }
+.private-verification-panel > .panel-head { flex-wrap: wrap; }
 .maintenance-actions, .purchase-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .purchase-pagination { justify-content: flex-end; margin-top: 16px; color: var(--muted); font-size: 13px; }
-.private-verify-form, .private-order-panel { min-width: 0; }
-.private-verify-form .panel-head { align-items: start; flex-wrap: wrap; }
-.private-verify-form .hint, .private-room-selection .hint { margin: 0; }
-.private-verify-form .success-note { margin: 0; }
-.lookup-order-button { min-height: 48px; font-size: 15px; }
-.private-order-heading { display: flex; gap: 14px; align-items: start; justify-content: space-between; }
-.private-order-heading > div { min-width: 0; }
-.private-order-number { display: block; margin-top: 7px; font: 600 16px/1.6 Consolas, monospace; overflow-wrap: anywhere; }
-.private-order-amount { margin-top: 16px; color: var(--green-dark); font: 600 30px Georgia, serif; }
-.private-order-fields { margin: 20px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.private-order-lookup { display: flex; align-items: end; gap: 14px; }
+.private-order-lookup label { flex: 1; min-width: 0; display: grid; gap: 7px; color: #55645e; font-size: 12px; }
+.lookup-order-button { flex-shrink: 0; }
+.verification-message { margin: 16px 0 0; }
+.private-order-columns { margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 28px; }
+.private-order-summary, .private-room-selection { min-width: 0; }
+.private-order-columns h3 { margin: 0; color: var(--green-dark); font-size: 15px; font-weight: 600; }
+.private-order-heading { display: flex; gap: 14px; align-items: center; justify-content: space-between; }
+.private-order-number { display: block; margin-top: 12px; font: 600 14px/1.6 Consolas, monospace; overflow-wrap: anywhere; }
+.private-order-fields { margin: 20px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
 .private-order-fields dt { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
 .private-order-fields dd { margin: 0; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
-.private-order-fields .mono { font-size: 12px; }
+.private-order-fields .private-order-amount { color: var(--green-dark); font-weight: 650; }
 .field-wide { grid-column: 1 / -1; }
-.private-room-selection { padding-top: 18px; border-top: 1px solid var(--line); }
-.private-room-selection-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--green-dark); font-size: 15px; }
-.private-order-empty { min-height: 260px; padding: 44px 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; border: 1px dashed #c5d8d0; border-radius: 12px; background: #f5f9f6; }
-.private-order-empty strong { color: var(--green-dark); font-size: 17px; }
-.private-order-empty p, .private-order-empty span { margin: 12px 0 0; color: #65766e; font-size: 13px; line-height: 1.8; }
-.private-verification-success { padding: 32px 18px; border-radius: 12px; color: var(--green-dark); background: #edf7f2; }
+.private-ticket-details { color: var(--muted); font-size: 12px; }
+.private-ticket-details summary { cursor: pointer; }
+.private-ticket-details p { margin: 10px 0 0; }
+.order-eligibility-note { margin: 16px 0 0; }
+.private-room-selection { padding-left: 24px; border-left: 1px solid var(--line); }
+.private-room-selection > h3 { margin-bottom: 18px; }
+.private-room-selection .form-row > label { min-width: 0; }
+.private-room-selection input { min-width: 0; }
+.private-room-selection .hint, .private-room-selection .form-error { margin: 0; }
+.private-room-selection-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; color: var(--green-dark); font-size: 13px; }
+.private-verification-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.private-verification-footer label { color: #55645e; font-size: 12px; line-height: 1.6; }
+.private-verification-footer input { flex-shrink: 0; }
+.private-order-empty { margin: 18px 0 0; }
+.private-verification-success { margin-top: 22px; padding: 24px; border-radius: 12px; color: var(--green-dark); background: #edf7f2; }
 .private-verification-success > strong { display: block; margin: 12px 0; font-size: 32px; }
 .private-verification-success p { font-size: 14px; line-height: 1.6; }
-@media (max-width: 1050px) { .private-verification-layout { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 700px) { .private-verification-layout, .room-maintenance-panel, .private-purchases-panel { margin-inline: 18px; } }
+@media (max-width: 1100px) {
+  .private-order-columns { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .private-room-selection { padding: 22px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+}
+@media (max-width: 700px) {
+  .private-verification-panel, .room-maintenance-panel, .private-purchases-panel { margin-inline: 18px; }
+  .private-order-lookup { flex-wrap: wrap; }
+  .private-order-lookup label { flex-basis: 100%; }
+  .private-verification-footer > button { width: 100%; }
+}
 </style>

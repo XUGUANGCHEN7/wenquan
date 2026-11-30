@@ -16,6 +16,7 @@ const router = createRouter({
     { path: "/reports", name: "reports", component: () => import("../views/ReportsView.vue"), meta: { roles: ["finance", "admin"] } },
     { path: "/merchants", name: "merchants", component: () => import("../views/MerchantMenuView.vue"), meta: { roles: ["admin"] } },
     { path: "/settings", name: "settings", component: () => import("../views/SettingsView.vue"), meta: { roles: ["admin"] } },
+    { path: "/recharge-activities", name: "recharge-activities", component: () => import("../views/RechargeActivitiesView.vue"), meta: { roles: ["admin"] } },
     { path: "/:pathMatch(.*)*", redirect: "/" },
   ],
 })

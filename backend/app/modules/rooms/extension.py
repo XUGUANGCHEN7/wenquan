@@ -28,7 +28,7 @@ class RoomExtensionService:
     def _interval_available(session: Session, use: RoomUse, minutes: int) -> bool:
         new_end = use.actual_end_at + timedelta(minutes=minutes)
         return RoomService._available(
-            session, use.room_id, use.actual_end_at, new_end + timedelta(minutes=30),
+            session, use.room_id, use.actual_end_at, new_end,
             now=utcnow(), exclude_booking_id=use.booking_id, exclude_use_id=use.id,
         )
 
@@ -44,7 +44,7 @@ class RoomExtensionService:
         session.scalar(select(Room).where(Room.id == use.room_id).with_for_update())
         minutes, price = RoomExtensionService._config(session)
         if not RoomExtensionService._interval_available(session, use, minutes):
-            raise ApiError(409, "EXTENSION_CONFLICT", "The extended use and cleaning interval is unavailable")
+            raise ApiError(409, "EXTENSION_CONFLICT", "The extended use interval is unavailable")
         order = Order(id=new_id("ord"), order_no=new_business_no("EX"), member_id=use.member_id,
                       order_type="EXTENSION", amount_cents=price)
         extension = RoomExtension(id=new_id("ext"), room_use_id=use.id, order_id=order.id,
@@ -72,7 +72,7 @@ class RoomExtensionService:
         extension.status = "PAID"
         new_end = use.actual_end_at + timedelta(minutes=extension.minutes)
         session.add(RoomBlock(id=f"extension-hold-{extension.id}", room_id=use.room_id,
-                              start_at=use.actual_end_at, end_at=new_end + timedelta(minutes=30),
+                              start_at=use.actual_end_at, end_at=new_end,
                               reason="Paid extension authorization hold", kind="EXTENSION_HOLD"))
         binding = session.get(CardBinding, extension.binding_id)
         DeviceService.create_task(
@@ -89,7 +89,6 @@ class RoomExtensionService:
             return
         use = session.get(RoomUse, extension.room_use_id, with_for_update=True)
         use.actual_end_at += timedelta(minutes=extension.minutes)
-        use.cleaning_end_at += timedelta(minutes=extension.minutes)
         extension.status = "APPLIED"
         extension.applied_at = utcnow()
         session.flush()

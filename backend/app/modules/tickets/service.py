@@ -40,7 +40,7 @@ class TicketService:
     @staticmethod
     def metadata(session: Session, batch: TicketBatch) -> dict:
         error = TicketService.eligibility_error(session, batch)
-        return {"day_type": batch.day_type, "valid_days": batch.valid_days, "valid_until": batch.valid_until,
+        return {"contact_phone": batch.contact_phone, "day_type": batch.day_type, "valid_days": batch.valid_days, "valid_until": batch.valid_until,
                 "admission_error": {"code": error[0], "message": error[1]} if error else None}
 
     @staticmethod
@@ -63,7 +63,7 @@ class TicketService:
 
     @staticmethod
     def create_order(
-        session: Session, *, member_id: str, visit_date: date | None = None, day_type: str | None = None, adult_count: int, child_count: int
+        session: Session, *, member_id: str, visit_date: date | None = None, day_type: str | None = None, adult_count: int, child_count: int, contact_phone: str | None = None
     ) -> tuple[TicketBatch, Order]:
         if adult_count < 0 or child_count < 0 or adult_count + child_count <= 0:
             raise ApiError(422, "VISITOR_COUNT_INVALID", "At least one visitor is required")
@@ -78,7 +78,7 @@ class TicketService:
             order_type="TICKET", amount_cents=amount,
         )
         batch = TicketBatch(
-            id=new_id("tbt"), order_id=order.id, visit_date=visit_date,
+            id=new_id("tbt"), order_id=order.id, visit_date=visit_date, contact_phone=contact_phone,
             day_type=day_type, valid_days=30 if day_type else None,
             adult_count=adult_count, child_count=child_count,
             adult_unit_cents=adult_price, child_unit_cents=child_price,

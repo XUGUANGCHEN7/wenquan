@@ -78,7 +78,7 @@ def test_unissued_paid_deposit_can_be_refunded_without_card_binding(client: Test
 
 
 def test_frontdesk_access_issue_return_and_overview_api(client: TestClient, db, frontdesk_headers):
-    from app.modules.access.models import CardBinding
+    from app.modules.access.models import CardBinding, Locker
     from app.modules.access.service import AccessService
     from app.modules.devices.service import DeviceService
     from app.modules.payments.service import PaymentService
@@ -111,7 +111,4 @@ def test_frontdesk_access_issue_return_and_overview_api(client: TestClient, db, 
     DeviceService.report(db, clear_task_id, worker_id="worker-api", result="SUCCEEDED")
     db.commit()
     binding = db.get(CardBinding, binding_id)
-    cleaned = client.post(f"/api/v1/operations/lockers/{binding.locker_id}/cleaned",
-                          headers=frontdesk_headers, json={"reason": "locker cleaned"})
-    assert cleaned.status_code == 200
-    assert cleaned.json()["status"] == "FREE"
+    assert db.get(Locker, binding.locker_id).status == "FREE"

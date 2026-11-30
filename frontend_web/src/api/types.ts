@@ -17,7 +17,6 @@ export interface RoomBoardItem {
   room_use_id: string | null
   booking_id: string | null
   actual_end_at: string | null
-  cleaning_end_at: string | null
 }
 
 export interface FoodOrder extends Order {
@@ -37,10 +36,10 @@ export interface FoodOrder extends Order {
 
 export interface AccessOverview {
   cards: Array<{ id: string; physical_uid: string; status: string }>
-  lockers: Array<{ id: string; number: string; status: string }>
+  lockers: Array<{ id: string; number: string; zone: string; status: string; manual_use_id: string | null; ticket_no: string | null }>
   deposits: Array<{ id: string; ticket_id: string; amount_cents: number; status: string; refund_id: string | null }>
   bindings: Array<{ id: string; card_id: string; locker_id: string; deposit_id: string; room_use_id: string | null; status: string }>
-  device_tasks: Array<{ id: string; task_no: string; task_type: string; status: string; raw_error: string }>
+  device_tasks: Array<{ locker_id?: string | null; id: string; task_no: string; task_type: string; status: string; raw_error: string }>
 }
 
 export interface Exceptions {

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -56,7 +56,17 @@ class Locker(Base):
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     number: Mapped[str] = mapped_column(String(24), unique=True, nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1", nullable=False)
+    zone: Mapped[str] = mapped_column(String(16), default="FEMALE", server_default="FEMALE", nullable=False)
     status: Mapped[str] = mapped_column(String(24), default="FREE", nullable=False)
+
+
+class LockerAllocationCursor(Base):
+    __tablename__ = "locker_allocation_cursors"
+
+    zone: Mapped[str] = mapped_column(String(16), primary_key=True)
+    # Keep the number even if its locker is later retired or changes zone.
+    last_number: Mapped[str] = mapped_column(String(24), nullable=False)
 
 
 class CardBinding(Base):
@@ -82,3 +92,13 @@ class LockerReservation(Base):
     binding_id: Mapped[str] = mapped_column(ForeignKey("card_bindings.id"), unique=True, nullable=False)
     status: Mapped[str] = mapped_column(String(24), default="RESERVED", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+
+
+class ManualLockerUse(Base):
+    __tablename__ = "manual_locker_uses"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    locker_id: Mapped[str] = mapped_column(ForeignKey("lockers.id"), index=True, nullable=False)
+    ticket_id: Mapped[str] = mapped_column(ForeignKey("tickets.id"), unique=True, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="ACTIVE", nullable=False)
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

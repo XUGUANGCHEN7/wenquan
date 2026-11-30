@@ -277,7 +277,6 @@ onMounted(() => load())
     <div class="settings-grid">
       <section class="panel">
         <div class="panel-head"><h2>商家档案</h2><button class="mini-button" @click="newMerchant">新增商家</button></div>
-        <p class="hint">停用商家后，其商品不会出现在点餐小程序；已有商品或历史订单的商家不能直接删除。</p>
         <p v-if="merchants.length > 1" class="hint">拖动商家或点击“上移 / 下移”调整顺序，自动保存并同步到点餐小程序。{{ merchantOrderSaving ? "正在保存…" : "" }}</p>
         <div class="simple-list">
           <div v-for="(merchant, index) in merchants" :key="merchant.id" class="simple-row merchant-order-row"

@@ -9,7 +9,7 @@ def test_dateless_ticket_prices_validity_and_day_check(client, db, member_header
     products = client.get("/api/v1/catalog/ticket-products").json()
     product = next(item for item in products if item["day_type"] == kind)
     response = client.post("/api/v1/tickets/orders", headers=member_headers,
-                           json={"day_type": kind, "adult_count": 1, "child_count": 1})
+                           json={"contact_phone": "13800138000", "day_type": kind, "adult_count": 1, "child_count": 1})
     assert response.status_code == 201, response.text
     order = response.json()
     assert order["amount_cents"] == product["adult_cents"] + product["child_cents"]
@@ -62,5 +62,5 @@ def test_holiday_override_and_ambiguous_order_rejected(client, db, member_header
     db.add(TicketPriceRule(visit_date=day, adult_cents=3900, child_cents=1900, is_holiday=True))
     db.commit()
     assert TicketService.is_holiday(db, day)
-    assert client.post("/api/v1/tickets/orders", headers=member_headers, json={"adult_count": 1, "child_count": 0}).status_code == 422
-    assert client.post("/api/v1/tickets/orders", headers=member_headers, json={"day_type": "WEEKDAY", "visit_date": str(day), "adult_count": 1, "child_count": 0}).status_code == 422
+    assert client.post("/api/v1/tickets/orders", headers=member_headers, json={"contact_phone": "13800138000", "adult_count": 1, "child_count": 0}).status_code == 422
+    assert client.post("/api/v1/tickets/orders", headers=member_headers, json={"contact_phone": "13800138000", "day_type": "WEEKDAY", "visit_date": str(day), "adult_count": 1, "child_count": 0}).status_code == 422

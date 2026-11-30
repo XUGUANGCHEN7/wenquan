@@ -77,7 +77,7 @@ def test_old_room_use_becomes_paid_exception_after_guest_change(db):
     for room in rooms:
         db.add(RoomBlock(id=f"dining-block-{room.id}", room_id=room.id,
                          start_at=old_use.actual_start_at - timedelta(days=1),
-                         end_at=old_use.cleaning_end_at + timedelta(days=1), reason="test", kind="MANUAL"))
+                         end_at=old_use.actual_end_at + timedelta(days=1), reason="test", kind="MANUAL"))
     db.flush()
     second_booking, new_use = activate_room(db, slot=1)
     assert new_use.room_id == old_use.room_id
@@ -111,7 +111,7 @@ def test_empty_or_inactive_room_cannot_create_food_order(db):
 
     make_member(db)
     _, use = activate_room(db)
-    use.status = "CLEANING"
+    use.status = "COMPLETED"
     with pytest.raises(ApiError, match="not available"):
         DiningService.create_order(
             db, member_id=None, room_code=f"ROOM-{use.room.number}", items=[("menu-noodles", 1)]

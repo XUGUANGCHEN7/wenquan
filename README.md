@@ -139,7 +139,7 @@ $env:WENQUAN_MOCK_RESULT="SUCCEEDED"
 | 范围 | 命令 | 结果 |
 | --- | --- | --- |
 | 后端基础、会员/账本、票务 | `pytest tests/test_foundation.py tests/test_wallet_identity.py tests/test_tickets.py -q` | 11 passed |
-| 私汤库存、分房、清洁、加钟、前台 API | `pytest tests/test_rooms.py tests/test_room_transitions.py tests/test_frontdesk_api.py -q` | 11 passed |
+| 私汤库存、分房、加钟、前台 API | `pytest tests/test_rooms.py tests/test_room_transitions.py tests/test_frontdesk_api.py -q` | 11 passed |
 | 点餐、手牌/押金、设备领域、会员 API | `pytest tests/test_dining.py tests/test_access.py tests/test_devices.py tests/test_member_api.py -q` | 9 passed |
 | 运营 / 管理 / 商家商品 / 人工退款 API | `pytest tests/test_operations_api.py -q` | 6 passed |
 | Alembic | `alembic upgrade head` → `downgrade base` → `upgrade head` | 通过（SQLite 迁移验证） |
@@ -161,8 +161,8 @@ $env:WENQUAN_MOCK_RESULT="SUCCEEDED"
 
 - 金额全部为整数分；票价、房费、菜价、押金和活动保存成交快照。
 - 会员储值先扣本金，再扣赠送金；退款按原扣款来源分别冲回。游客端只展示合计余额。
-- 私汤订单检查至少一间具体房间能覆盖整个连续使用区间和最后一次清洁；待支付预占 15 分钟。
-- 晚到分房重新计算实际使用满时长与清洁，冲突时进入人工处理，不覆盖下一单。
+- 私汤订单检查至少一间具体房间能覆盖整个连续使用区间；待支付预占 15 分钟。
+- 晚到分房重新计算实际使用满时长，冲突时进入人工处理，不覆盖下一单。
 - 点餐创建和支付确认均验证原始 `room_use_id`；支付成功但不可送达只进入前台异常队列。
 - 每张票一次入园；每枚手牌独立押金与退款号；清卡失败不阻止实物归还对应的应退款，但卡片隔离。
 - 设备结果未知不自动重试、不释放柜位；本地服务只主动出站访问后端。

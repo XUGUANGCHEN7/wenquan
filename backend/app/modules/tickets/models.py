@@ -13,6 +13,7 @@ class TicketBatch(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     order_id: Mapped[str] = mapped_column(ForeignKey("orders.id"), unique=True, nullable=False)
     visit_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    contact_phone: Mapped[str | None] = mapped_column(String(11), nullable=True)
     day_type: Mapped[str | None] = mapped_column(String(16), nullable=True)
     valid_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
     valid_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

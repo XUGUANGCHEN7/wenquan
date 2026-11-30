@@ -33,7 +33,10 @@ class AccessService:
         group = DepositGroup(id=new_id("dpg"), order_id=order.id, payer_member_id=payer_member_id,
                              unit_amount_cents=config.value)
         order.business_id = group.id
-        session.add_all([order, group])
+        # No ORM order relationship is mapped, so flush the FK parent first.
+        session.add(order)
+        session.flush()
+        session.add(group)
         session.flush()
         for ticket in tickets:
             session.add(Deposit(id=new_id("dep"), group_id=group.id, ticket_id=ticket.id,
@@ -70,7 +73,7 @@ class AccessService:
         card = session.get(Card, card_id, with_for_update=True)
         if card is None or card.status != "AVAILABLE":
             raise ApiError(409, "CARD_NOT_AVAILABLE", "Physical card is not available")
-        locker = session.scalar(select(Locker).where(Locker.status == "FREE")
+        locker = session.scalar(select(Locker).where(Locker.status == "FREE", Locker.active.is_(True))
                                 .order_by(Locker.number).limit(1).with_for_update())
         if locker is None:
             raise ApiError(409, "NO_LOCKER_AVAILABLE", "No free locker is available")
@@ -79,7 +82,9 @@ class AccessService:
         visit = Visit(id=new_id("vis"), ticket_id=ticket.id, member_id=order.member_id)
         binding = CardBinding(id=new_id("bnd"), visit_id=visit.id, card_id=card.id,
                               locker_id=locker.id, deposit_id=deposit.id)
-        session.add_all([visit, binding])
+        session.add(visit)
+        session.flush()
+        session.add(binding)
         session.flush()
         session.add(LockerReservation(id=new_id("lkr"), locker_id=locker.id, binding_id=binding.id))
         card.status = "RESERVED"
@@ -129,7 +134,7 @@ class AccessService:
         card = session.get(Card, binding.card_id, with_for_update=True)
         locker = session.get(Locker, binding.locker_id, with_for_update=True)
         card.status = "CLEARING"
-        locker.status = "CLEANING"
+        locker.status = "AWAITING_CARD_CLEAR"
         refund = RefundService.request_for_deposit(session, deposit, reason=reason)
         clear_task = DeviceService.create_task(
             session, task_type="CLEAR_CARD", idempotency_key=f"clear-{binding.id}", operator=operator,

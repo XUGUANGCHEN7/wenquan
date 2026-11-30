@@ -83,6 +83,8 @@ async function submitRefund() {
         </template>
       </view>
 
+      <view v-if="order.order_type === 'TICKET'" class="detail-panel"><text class="detail-section-title">购票信息</text><view class="detail-info-row"><text>预留手机号</text><text>{{ order.contact_phone || '未预留' }}</text></view></view>
+
       <view v-if="order.order_type === 'PRIVATE'" class="detail-panel">
         <text class="detail-section-title">预约信息</text>
         <view class="detail-info-row"><text>预留电话</text><text>{{ order.contact_phone || '未预留' }}</text></view>

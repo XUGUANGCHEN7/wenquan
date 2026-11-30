@@ -2,7 +2,7 @@ import { computed, reactive, watch } from "vue"
 import { normalizeCode, type TicketOrderLookup } from "./ticketVerification"
 
 export interface PrivateResult { room_number: string; room_use_id?: string; status?: string; actual_end_at?: string | null; already_verified?: boolean }
-export interface AssignmentOptions { rooms: { id: string; number: string }[]; actual_start: string; actual_end_at: string; cleaning_end_at: string }
+export interface AssignmentOptions { rooms: { id: string; number: string }[]; actual_start: string; actual_end_at: string }
 export interface UseTimes { actual_start: string; actual_end: string }
 export function createPrivateVerification(transport: { lookup(code: string): Promise<TicketOrderLookup>;
   availableRooms(bookingId: string, times: UseTimes): Promise<AssignmentOptions>;

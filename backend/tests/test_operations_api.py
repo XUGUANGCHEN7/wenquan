@@ -107,7 +107,7 @@ def test_finance_manual_refund_reverses_balance_once_and_is_role_scoped(client: 
     WalletService.credit(db, "member-demo", 50_000, 0, "refund-api-funds")
     db.commit()
     order = client.post("/api/v1/tickets/orders", headers=member_headers,
-                        json={"visit_date": str(visit_date), "adult_count": 1, "child_count": 0}).json()
+                        json={"contact_phone": "13800138000", "visit_date": str(visit_date), "adult_count": 1, "child_count": 0}).json()
     payment = client.post(f"/api/v1/orders/{order['order_no']}/payments", headers=member_headers,
                           json={"method": "balance"})
     assert payment.json()["status"] == "success"

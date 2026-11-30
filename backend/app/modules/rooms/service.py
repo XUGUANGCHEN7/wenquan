@@ -8,7 +8,7 @@ from app.modules.audit import audit
 from app.modules.catalog.models import BusinessConfig
 from app.modules.common import new_business_no, new_id, utcnow
 from app.modules.payments.models import Order
-from app.modules.rooms.models import CleaningRecord, PrivateBooking, Room, RoomBlock, RoomUse
+from app.modules.rooms.models import PrivateBooking, Room, RoomBlock, RoomUse
 
 SLOT_TIMES = (
     (time(10, 0), time(12, 0)), (time(12, 30), time(14, 30)),
@@ -67,7 +67,7 @@ class RoomService:
         return start, end
 
     @staticmethod
-    def interval(visit_date: date, slot_indices: list[int]) -> tuple[datetime, datetime, datetime]:
+    def interval(visit_date: date, slot_indices: list[int]) -> tuple[datetime, datetime]:
         if not slot_indices or any(not isinstance(index, int) or index < 0 or index >= len(SLOT_TIMES) for index in slot_indices):
             raise ApiError(422, "SLOT_INVALID", "At least one valid slot is required")
         if slot_indices != sorted(set(slot_indices)) or any(
@@ -76,19 +76,19 @@ class RoomService:
             raise ApiError(422, "SLOTS_NOT_CONSECUTIVE", "Private-room slots must be consecutive")
         start = datetime.combine(visit_date, SLOT_TIMES[slot_indices[0]][0])
         end = datetime.combine(visit_date, SLOT_TIMES[slot_indices[-1]][1])
-        return start, end, end + timedelta(minutes=30)
+        return start, end
 
     @staticmethod
-    def _available(session: Session, room_id: str, start: datetime, cleaning_end: datetime,
+    def _available(session: Session, room_id: str, start: datetime, end: datetime,
                    *, now: datetime, exclude_booking_id: str | None = None,
                    exclude_use_id: str | None = None) -> bool:
         block = select(RoomBlock.id).where(
-            RoomBlock.room_id == room_id, RoomBlock.start_at < cleaning_end, RoomBlock.end_at > start)
+            RoomBlock.room_id == room_id, RoomBlock.start_at < end, RoomBlock.end_at > start)
         if session.scalar(block.limit(1)):
             return False
         booking = select(PrivateBooking.id).where(
             PrivateBooking.internal_room_id == room_id,
-            PrivateBooking.start_at < cleaning_end, PrivateBooking.cleaning_end_at > start,
+            PrivateBooking.start_at < end, PrivateBooking.end_at > start,
             or_(and_(PrivateBooking.status == "HELD", PrivateBooking.expires_at > now),
                 PrivateBooking.status.in_(ACTIVE_BOOKING_STATES)))
         if exclude_booking_id:
@@ -97,22 +97,23 @@ class RoomService:
             return False
         live_use = select(RoomUse.id).where(
             RoomUse.room_id == room_id,
-            RoomUse.status.in_(["ACTIVE", "PENDING_CLEANING", "CLEANING"]),
-            RoomUse.cleaning_end_at + timedelta(hours=6) > start,
+            RoomUse.status == "ACTIVE",
+            RoomUse.actual_start_at < end,
+            RoomUse.actual_end_at > start - timedelta(hours=6),
         )
         if exclude_use_id:
             live_use = live_use.where(RoomUse.id != exclude_use_id)
         if session.scalar(live_use.limit(1)):
             return False
         use = select(RoomUse.id).where(
-            RoomUse.room_id == room_id, RoomUse.actual_start_at < cleaning_end,
-            RoomUse.cleaning_end_at > start, RoomUse.status != "COMPLETED")
+            RoomUse.room_id == room_id, RoomUse.actual_start_at < end,
+            RoomUse.actual_end_at > start, RoomUse.status != "COMPLETED")
         if exclude_use_id:
             use = use.where(RoomUse.id != exclude_use_id)
         return session.scalar(use.limit(1)) is None
 
     @staticmethod
-    def _candidates(session: Session, start: datetime, cleaning_end: datetime, *, lock: bool,
+    def _candidates(session: Session, start: datetime, end: datetime, *, lock: bool,
                     exclude_booking_id: str | None = None) -> list[Room]:
         statement = select(Room).where(Room.active.is_(True)).order_by(Room.number)
         if lock:
@@ -120,21 +121,21 @@ class RoomService:
         rooms = session.scalars(statement).all()
         now = utcnow()
         return [room for room in rooms if RoomService._available(
-            session, room.id, start, cleaning_end, now=now, exclude_booking_id=exclude_booking_id)]
+            session, room.id, start, end, now=now, exclude_booking_id=exclude_booking_id)]
 
     @staticmethod
     def availability(session: Session, visit_date: date, slot_indices: list[int]) -> int:
-        start, _, cleaning_end = RoomService.interval(visit_date, slot_indices)
-        return len(RoomService._candidates(session, start, cleaning_end, lock=False))
+        start, end = RoomService.interval(visit_date, slot_indices)
+        return len(RoomService._candidates(session, start, end, lock=False))
 
     @staticmethod
     def create_booking(session: Session, *, member_id: str, visit_date: date,
                        slot_indices: list[int], expected_arrival_at: datetime,
                        contact_phone: str | None = None) -> tuple[PrivateBooking, Order]:
-        start, end, cleaning_end = RoomService.interval(visit_date, slot_indices)
-        candidates = RoomService._candidates(session, start, cleaning_end, lock=True)
+        start, end = RoomService.interval(visit_date, slot_indices)
+        candidates = RoomService._candidates(session, start, end, lock=True)
         if not candidates:
-            raise ApiError(409, "NO_ROOM_AVAILABLE", "No room can cover the complete usage and cleaning interval")
+            raise ApiError(409, "NO_ROOM_AVAILABLE", "No room can cover the complete usage interval")
         config = session.get(BusinessConfig, "private_slot_price_cents")
         if config is None:
             raise ApiError(409, "PRICE_NOT_CONFIGURED", "Private-room price is not configured")
@@ -145,7 +146,7 @@ class RoomService:
             id=new_id("bkg"), order_id=order.id, member_id=member_id,
             internal_room_id=candidates[0].id, visit_date=visit_date,
             slot_indices=slot_indices, slot_count=len(slot_indices), unit_price_cents=config.value,
-            start_at=start, end_at=end, cleaning_end_at=cleaning_end,
+            start_at=start, end_at=end,
             expected_arrival_at=expected_arrival_at, contact_phone=contact_phone,
             created_at=now, expires_at=now + timedelta(minutes=15))
         order.business_id = booking.id
@@ -180,11 +181,10 @@ class RoomService:
         block_pending_refund(session, booking.order_id)
         actual_start, actual_end = RoomService.verification_interval(booking, actual_start, actual_end, operator)
         actual_end = actual_end or actual_start + timedelta(minutes=120 * booking.slot_count)
-        cleaning_end = actual_end + timedelta(minutes=30)
-        candidates = RoomService._candidates(session, actual_start, cleaning_end,
+        candidates = RoomService._candidates(session, actual_start, actual_end,
                                              lock=False, exclude_booking_id=booking.id)
         return {"rooms": [{"id": room.id, "number": room.number} for room in candidates],
-                "actual_start": actual_start, "actual_end_at": actual_end, "cleaning_end_at": cleaning_end}
+                "actual_start": actual_start, "actual_end_at": actual_end}
 
     @staticmethod
     def assign_booking(session: Session, booking_id: str, *, actual_start: datetime,
@@ -200,13 +200,12 @@ class RoomService:
             raise ApiError(409, "BOOKING_NOT_ASSIGNABLE", "Only a confirmed booking can be assigned")
         actual_start, actual_end = RoomService.verification_interval(booking, actual_start, actual_end, operator)
         actual_end = actual_end or actual_start + timedelta(minutes=120 * booking.slot_count)
-        cleaning_end = actual_end + timedelta(minutes=30)
         candidates = RoomService._candidates(
-            session, actual_start, cleaning_end, lock=True, exclude_booking_id=booking.id)
+            session, actual_start, actual_end, lock=True, exclude_booking_id=booking.id)
         if room_id:
             candidates = [room for room in candidates if room.id == room_id]
             if not candidates:
-                raise ApiError(409, "SELECTED_ROOM_UNAVAILABLE", "所选房间已不可用或无法覆盖完整使用与清洁区间，请刷新后重新选房")
+                raise ApiError(409, "SELECTED_ROOM_UNAVAILABLE", "所选房间已不可用或无法覆盖完整使用区间，请刷新后重新选房")
         if not candidates:
             booking.status = "CONFLICT"
             audit(session, actor=operator, action="ASSIGNMENT_CONFLICT", entity_type="private_booking",
@@ -218,7 +217,7 @@ class RoomService:
         booking.internal_room_id = room.id
         booking.status = "IN_USE"
         room_use = RoomUse(id=new_id("use"), booking_id=booking.id, room_id=room.id, member_id=booking.member_id,
-                           actual_start_at=actual_start, actual_end_at=actual_end, cleaning_end_at=cleaning_end)
+                           actual_start_at=actual_start, actual_end_at=actual_end)
         session.add(room_use)
         audit(session, actor=operator, action="ROOM_ASSIGNED", entity_type="private_booking",
               entity_id=booking.id, before=before, after="IN_USE",
@@ -232,7 +231,7 @@ class RoomService:
         use = session.get(RoomUse, room_use_id, with_for_update=True)
         if use is not None and use.status == "COMPLETED":
             return use
-        if use is None or use.status not in ("ACTIVE", "PENDING_CLEANING", "CLEANING"):
+        if use is None or use.status != "ACTIVE":
             raise ApiError(409, "ROOM_USE_NOT_FINISHABLE", "Room use cannot be finished")
         before = use.status
         use.status = "COMPLETED"
@@ -242,38 +241,3 @@ class RoomService:
               entity_id=use.id, before=before, after=use.status, reason=reason, request_id=request_id)
         session.flush()
         return use
-
-    @staticmethod
-    def start_cleaning(session: Session, room_use_id: str, *, operator: str,
-                       request_id: str) -> CleaningRecord:
-        use = session.get(RoomUse, room_use_id, with_for_update=True)
-        if use is None or use.status != "PENDING_CLEANING":
-            raise ApiError(409, "CLEANING_NOT_STARTABLE", "Room use must be pending cleaning")
-        record = session.scalar(select(CleaningRecord).where(CleaningRecord.room_use_id == use.id))
-        if record is None:
-            record = CleaningRecord(id=new_id("cln"), room_use_id=use.id, room_id=use.room_id, operator=operator)
-            session.add(record)
-        record.started_at = utcnow()
-        record.operator = operator
-        use.status = "CLEANING"
-        audit(session, actor=operator, action="ROOM_CLEANING_STARTED", entity_type="room_use",
-              entity_id=use.id, before="PENDING_CLEANING", after="CLEANING", reason="Cleaning started",
-              request_id=request_id)
-        session.flush()
-        return record
-
-    @staticmethod
-    def complete_cleaning(session: Session, room_use_id: str, *, operator: str,
-                          request_id: str) -> CleaningRecord:
-        use = session.get(RoomUse, room_use_id, with_for_update=True)
-        if use is None or use.status != "CLEANING":
-            raise ApiError(409, "CLEANING_NOT_COMPLETABLE", "CLEANING must be started before completion")
-        record = session.scalar(select(CleaningRecord).where(CleaningRecord.room_use_id == use.id))
-        record.completed_at = utcnow()
-        record.operator = operator
-        use.status = "COMPLETED"
-        audit(session, actor=operator, action="ROOM_CLEANING_COMPLETED", entity_type="room_use",
-              entity_id=use.id, before="CLEANING", after="COMPLETED", reason="Cleaning completed",
-              request_id=request_id)
-        session.flush()
-        return record

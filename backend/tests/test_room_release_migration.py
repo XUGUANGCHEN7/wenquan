@@ -23,7 +23,7 @@ def test_upgrade_releases_ended_legacy_uses_but_keeps_active_uses(client, db):
     db.commit()
     root = Path(__file__).resolve().parents[1]
     env = {**os.environ, "DATABASE_URL": db.bind.url.render_as_string(hide_password=False)}
-    for command, target in [("stamp", "a3b4c5d6e7f8"), ("upgrade", "head"), ("upgrade", "head")]:
+    for command, target in [("stamp", "a3b4c5d6e7f8"), ("upgrade", "b4c5d6e7f8a9"), ("upgrade", "b4c5d6e7f8a9")]:
         result = subprocess.run([sys.executable, "-m", "alembic", command, target], cwd=root,
                                 env=env, capture_output=True, text=True)
         assert result.returncode == 0, result.stderr

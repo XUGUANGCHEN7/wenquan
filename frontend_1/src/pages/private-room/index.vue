@@ -123,7 +123,7 @@ function selectPayment(method) {
   if (!submitting.value) paymentMethod.value = method
 }
 function showNotice() {
-  uni.showModal({ title: "预约须知", content: "预约时不选择具体房号，到店后由前台分房。先后点选起止场次可选择连续区间，连续预约仅末场清洁；库存以服务端对同一房间完整使用及清洁区间的校验为准。待支付预占保留15分钟，实际使用从前台分房起算。晚到冲突由前台处理，取消与退款按现有业务规则执行。", showCancel: false })
+  uni.showModal({ title: "预约须知", content: "预约时不选择具体房号，到店后由前台分房。先后点选起止场次可选择连续区间，库存以服务端对同一房间完整使用区间的校验为准。待支付预占保留15分钟，实际使用从前台分房起算。晚到冲突由前台处理，取消与退款按现有业务规则执行。", showCancel: false })
 }
 function openBooking() {
   if (pendingBooking.value) uni.navigateTo({ url: orderDetailUrl(pendingBooking.value) })
@@ -187,7 +187,7 @@ async function submit() {
       <text v-if="quoting" class="availability-note">正在核对连续场次库存…</text>
       <text v-else-if="selected.length && !quote" class="availability-note">库存查询失败，请重新选择场次</text>
       <text v-else-if="quote && quote.available <= 0" class="availability-note">所选连续场次暂无同一房间可预约，请调整选择</text>
-      <text v-else class="availability-note">先后点选起止场次，连续预约仅末场清洁</text>
+      <text v-else class="availability-note">先后点选起止场次，可预约连续时段</text>
     </view>
     <view class="booking-card arrival-card">
       <picker mode="time" :value="expectedArrival" :disabled="submitting || !!pendingBooking" @change="selectArrival"><view><text class="label">预计到店时间</text><text>{{ expectedArrival }}</text><text>›</text></view></picker>

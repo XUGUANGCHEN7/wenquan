@@ -2,7 +2,7 @@ from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -19,6 +19,13 @@ DeskAuth = Annotated[AuthContext, Depends(require_roles(Role.FRONTDESK, Role.ADM
 
 
 class TicketOrderRequest(BaseModel):
+    contact_phone: str = Field(pattern=r"^1[3-9][0-9]{9}$")
+
+    @field_validator("contact_phone", mode="before")
+    @classmethod
+    def trim_phone(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
     visit_date: date | None = None
     day_type: Literal["WEEKDAY", "HOLIDAY"] | None = None
     adult_count: int = Field(ge=0, le=20)

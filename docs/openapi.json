@@ -157,6 +157,183 @@
         ]
       }
     },
+    "/api/v1/orders/{order_no}/refund-application": {
+      "get": {
+        "tags": [
+          "refund-applications"
+        ],
+        "summary": "Get Application",
+        "operationId": "get_application_api_v1_orders__order_no__refund_application_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order No"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "refund-applications"
+        ],
+        "summary": "Apply",
+        "operationId": "apply_api_v1_orders__order_no__refund_application_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order No"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/refund-applications": {
+      "get": {
+        "tags": [
+          "refund-applications"
+        ],
+        "summary": "Applications",
+        "operationId": "applications_api_v1_operations_refund_applications_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/operations/refund-applications/{order_no}/review": {
+      "post": {
+        "tags": [
+          "refund-applications"
+        ],
+        "summary": "Review",
+        "operationId": "review_api_v1_operations_refund_applications__order_no__review_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order No"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/wechat/login": {
       "post": {
         "tags": [
@@ -283,6 +460,25 @@
         ]
       }
     },
+    "/api/v1/catalog/business-hours": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Venue Business Hours",
+        "operationId": "venue_business_hours_api_v1_catalog_business_hours_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/catalog/ticket-prices": {
       "get": {
         "tags": [
@@ -318,6 +514,25 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/ticket-products": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Ticket Products",
+        "operationId": "ticket_products_api_v1_catalog_ticket_products_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           }
@@ -735,6 +950,26 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/rooms/dates": {
+      "get": {
+        "tags": [
+          "rooms"
+        ],
+        "summary": "Booking Dates",
+        "description": "Publish the existing seven-day booking window using real room inventory.",
+        "operationId": "booking_dates_api_v1_rooms_dates_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/rooms/slots": {
@@ -1529,6 +1764,51 @@
         }
       }
     },
+    "/api/v1/operations/wallet-by-phone": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Wallet By Phone",
+        "operationId": "wallet_by_phone_api_v1_operations_wallet_by_phone_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "phone",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Phone"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/operations/wallet/{member_id}": {
       "get": {
         "tags": [
@@ -1602,6 +1882,75 @@
                 }
               ],
               "title": "Report Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/reports/summary": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Report Summary",
+        "operationId": "report_summary_api_v1_operations_reports_summary_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "day",
+                "week",
+                "month",
+                "year"
+              ],
+              "type": "string",
+              "default": "day",
+              "title": "Period"
+            }
+          },
+          {
+            "name": "anchor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Anchor"
             }
           }
         ],
@@ -1730,6 +2079,350 @@
         }
       }
     },
+    "/api/v1/operations/verification-summary": {
+      "get": {
+        "tags": [
+          "operations-verification"
+        ],
+        "summary": "Verification Summary",
+        "operationId": "verification_summary_api_v1_operations_verification_summary_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "report_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Report Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/orders/{order_no}": {
+      "get": {
+        "tags": [
+          "operations-verification"
+        ],
+        "summary": "Order Lookup",
+        "operationId": "order_lookup_api_v1_operations_orders__order_no__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Order No"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/tickets/admit-batch": {
+      "post": {
+        "tags": [
+          "operations-verification"
+        ],
+        "summary": "Admit Batch",
+        "operationId": "admit_batch_api_v1_operations_tickets_admit_batch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchVerificationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/operations/tickets/admit-code": {
+      "post": {
+        "tags": [
+          "operations-verification"
+        ],
+        "summary": "Admit Code",
+        "operationId": "admit_code_api_v1_operations_tickets_admit_code_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerificationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/operations/rooms/verify-code": {
+      "post": {
+        "tags": [
+          "operations-verification"
+        ],
+        "summary": "Verify Private",
+        "operationId": "verify_private_api_v1_operations_rooms_verify_code_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivateVerificationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/operations/rooms/purchases": {
+      "get": {
+        "tags": [
+          "operations-rooms"
+        ],
+        "summary": "Purchases",
+        "operationId": "purchases_api_v1_operations_rooms_purchases_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/rooms/{room_id}/maintenance": {
+      "post": {
+        "tags": [
+          "operations-rooms"
+        ],
+        "summary": "Maintenance",
+        "operationId": "maintenance_api_v1_operations_rooms__room_id__maintenance_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaintenanceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/operations/rooms/board": {
       "get": {
         "tags": [
@@ -1752,6 +2445,85 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/operations/rooms/bookings/{booking_id}/available-rooms": {
+      "get": {
+        "tags": [
+          "operations-rooms"
+        ],
+        "summary": "Available Rooms",
+        "operationId": "available_rooms_api_v1_operations_rooms_bookings__booking_id__available_rooms_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "booking_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Booking Id"
+            }
+          },
+          {
+            "name": "actual_start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Actual Start"
+            }
+          },
+          {
+            "name": "actual_end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Actual End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/operations/rooms/bookings/{booking_id}/assign": {
@@ -1842,96 +2614,6 @@
             }
           }
         },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/operations/rooms/uses/{room_use_id}/cleaning/start": {
-      "post": {
-        "tags": [
-          "operations-rooms"
-        ],
-        "summary": "Cleaning Start",
-        "operationId": "cleaning_start_api_v1_operations_rooms_uses__room_use_id__cleaning_start_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "room_use_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Room Use Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/operations/rooms/uses/{room_use_id}/cleaning/complete": {
-      "post": {
-        "tags": [
-          "operations-rooms"
-        ],
-        "summary": "Cleaning Complete",
-        "operationId": "cleaning_complete_api_v1_operations_rooms_uses__room_use_id__cleaning_complete_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "room_use_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Room Use Id"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2275,13 +2957,57 @@
         }
       }
     },
-    "/api/v1/operations/lockers/{locker_id}/cleaned": {
-      "post": {
+    "/api/v1/operations/lockers/total": {
+      "put": {
         "tags": [
           "operations-access"
         ],
-        "summary": "Locker Cleaned",
-        "operationId": "locker_cleaned_api_v1_operations_lockers__locker_id__cleaned_post",
+        "summary": "Set Locker Total",
+        "operationId": "set_locker_total_api_v1_operations_lockers_total_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LockerTotal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/operations/lockers/{locker_id}/enabled": {
+      "put": {
+        "tags": [
+          "operations-access"
+        ],
+        "summary": "Change Locker Enabled",
+        "operationId": "change_locker_enabled_api_v1_operations_lockers__locker_id__enabled_put",
         "security": [
           {
             "HTTPBearer": []
@@ -2303,7 +3029,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReturnRequest"
+                "$ref": "#/components/schemas/LockerEnabled"
               }
             }
           }
@@ -2330,6 +3056,249 @@
         }
       }
     },
+    "/api/v1/operations/lockers/expand": {
+      "post": {
+        "tags": [
+          "operations-access"
+        ],
+        "summary": "Expand Lockers",
+        "operationId": "expand_lockers_api_v1_operations_lockers_expand_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LockerExpansion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/operations/lockers/{locker_id}/zone": {
+      "put": {
+        "tags": [
+          "operations-access"
+        ],
+        "summary": "Change Locker Zone",
+        "operationId": "change_locker_zone_api_v1_operations_lockers__locker_id__zone_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "locker_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Locker Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LockerZone"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/lockers/{locker_id}/finish": {
+      "post": {
+        "tags": [
+          "operations-access"
+        ],
+        "summary": "Finish Manual Locker",
+        "operationId": "finish_manual_locker_api_v1_operations_lockers__locker_id__finish_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "locker_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Locker Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishLockerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/lockers/{locker_id}": {
+      "delete": {
+        "tags": [
+          "operations-access"
+        ],
+        "summary": "Delete Locker",
+        "operationId": "delete_locker_api_v1_operations_lockers__locker_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "locker_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Locker Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/business-hours": {
+      "post": {
+        "tags": [
+          "administration"
+        ],
+        "summary": "Save Business Hours",
+        "operationId": "save_business_hours_api_v1_admin_business_hours_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessHoursRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/admin/config": {
       "get": {
         "tags": [
@@ -2343,6 +3312,50 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/media": {
+      "post": {
+        "tags": [
+          "administration"
+        ],
+        "summary": "Upload Media",
+        "operationId": "upload_media_api_v1_admin_media_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_media_api_v1_admin_media_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -2395,6 +3408,50 @@
         },
         "responses": {
           "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/merchants/order": {
+      "put": {
+        "tags": [
+          "administration"
+        ],
+        "summary": "Reorder Merchants",
+        "operationId": "reorder_merchants_api_v1_admin_merchants_order_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MerchantOrderPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
@@ -2582,6 +3639,61 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/admin/merchants/{merchant_id}/menu-order": {
+      "put": {
+        "tags": [
+          "administration"
+        ],
+        "summary": "Reorder Menu",
+        "operationId": "reorder_menu_api_v1_admin_merchants__merchant_id__menu_order_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "merchant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Merchant Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MenuOrderPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/admin/menu-items/{item_id}": {
@@ -2927,6 +4039,30 @@
             "type": "boolean",
             "title": "Active",
             "default": true
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
           }
         },
         "type": "object",
@@ -2963,6 +4099,21 @@
         ],
         "title": "AdmitRequest"
       },
+      "ApplyRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "ApplyRequest"
+      },
       "AssignRequest": {
         "properties": {
           "actual_start": {
@@ -2986,6 +4137,19 @@
               }
             ],
             "title": "Binding Id"
+          },
+          "room_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room Id"
           }
         },
         "type": "object",
@@ -2994,6 +4158,65 @@
           "reason"
         ],
         "title": "AssignRequest"
+      },
+      "BatchVerificationRequest": {
+        "properties": {
+          "locker_assignments": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Locker Assignments"
+          },
+          "locker_zones": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "MALE",
+                "FEMALE"
+              ]
+            },
+            "type": "object",
+            "title": "Locker Zones"
+          },
+          "order_no": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Order No"
+          },
+          "ticket_nos": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 40,
+            "minItems": 1,
+            "title": "Ticket Nos"
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 4,
+            "title": "Request Id"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "default": "前台勾选票券统一核销"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_no",
+          "ticket_nos",
+          "request_id"
+        ],
+        "title": "BatchVerificationRequest"
       },
       "BlockRequest": {
         "properties": {
@@ -3036,6 +4259,20 @@
         ],
         "title": "BlockRequest"
       },
+      "Body_upload_media_api_v1_admin_media_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_media_api_v1_admin_media_post"
+      },
       "BookingRequest": {
         "properties": {
           "visit_date": {
@@ -3056,15 +4293,59 @@
             "type": "string",
             "format": "date-time",
             "title": "Expected Arrival At"
+          },
+          "contact_phone": {
+            "type": "string",
+            "maxLength": 24,
+            "minLength": 7,
+            "title": "Contact Phone"
           }
         },
         "type": "object",
         "required": [
           "visit_date",
           "slot_indices",
-          "expected_arrival_at"
+          "expected_arrival_at",
+          "contact_phone"
         ],
         "title": "BookingRequest"
+      },
+      "BusinessHoursRequest": {
+        "properties": {
+          "opens_at": {
+            "type": "string",
+            "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Opens At"
+          },
+          "closes_at": {
+            "type": "string",
+            "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Closes At"
+          },
+          "rest_today": {
+            "type": "boolean",
+            "title": "Rest Today"
+          },
+          "business_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "opens_at",
+          "closes_at",
+          "rest_today"
+        ],
+        "title": "BusinessHoursRequest"
       },
       "CartLine": {
         "properties": {
@@ -3150,10 +4431,44 @@
       "DiningOrderRequest": {
         "properties": {
           "room_code": {
-            "type": "string",
-            "maxLength": 80,
-            "minLength": 2,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Room Code"
+          },
+          "dining_scene": {
+            "type": "string",
+            "enum": [
+              "PRIVATE_ROOM",
+              "PUBLIC_RESTAURANT"
+            ],
+            "title": "Dining Scene",
+            "default": "PRIVATE_ROOM"
+          },
+          "fulfillment_target": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Fulfillment Target",
+            "default": ""
+          },
+          "utensils": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utensils"
           },
           "items": {
             "items": {
@@ -3166,7 +4481,6 @@
         },
         "type": "object",
         "required": [
-          "room_code",
           "items"
         ],
         "title": "DiningOrderRequest"
@@ -3183,6 +4497,28 @@
           "binding_id"
         ],
         "title": "ExtensionRequest"
+      },
+      "FinishLockerRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason"
+          },
+          "manual_use_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Manual Use Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "manual_use_id"
+        ],
+        "title": "FinishLockerRequest"
       },
       "HTTPValidationError": {
         "properties": {
@@ -3215,6 +4551,84 @@
         ],
         "title": "IssueRequest"
       },
+      "LockerEnabled": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "LockerEnabled"
+      },
+      "LockerExpansion": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "enum": [
+              "MALE",
+              "FEMALE"
+            ],
+            "title": "Zone"
+          },
+          "count": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone",
+          "count"
+        ],
+        "title": "LockerExpansion"
+      },
+      "LockerTotal": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "enum": [
+              "MALE",
+              "FEMALE"
+            ],
+            "title": "Zone"
+          },
+          "total": {
+            "type": "integer",
+            "maximum": 5000.0,
+            "minimum": 0.0,
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone",
+          "total"
+        ],
+        "title": "LockerTotal"
+      },
+      "LockerZone": {
+        "properties": {
+          "zone": {
+            "type": "string",
+            "enum": [
+              "MALE",
+              "FEMALE"
+            ],
+            "title": "Zone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zone"
+        ],
+        "title": "LockerZone"
+      },
       "LoginRequest": {
         "properties": {
           "code": {
@@ -3230,6 +4644,26 @@
           "code"
         ],
         "title": "LoginRequest"
+      },
+      "MaintenanceRequest": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "default": "前台调整房间维修状态"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "MaintenanceRequest"
       },
       "MenuItemPayload": {
         "properties": {
@@ -3332,6 +4766,38 @@
         ],
         "title": "MenuItemRequest"
       },
+      "MenuOrderPayload": {
+        "properties": {
+          "item_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Item Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_ids"
+        ],
+        "title": "MenuOrderPayload"
+      },
+      "MerchantOrderPayload": {
+        "properties": {
+          "merchant_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Merchant Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "merchant_ids"
+        ],
+        "title": "MerchantOrderPayload"
+      },
       "MerchantPayload": {
         "properties": {
           "name": {
@@ -3340,10 +4806,22 @@
             "minLength": 1,
             "title": "Name"
           },
+          "description": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Description",
+            "default": ""
+          },
           "active": {
             "type": "boolean",
             "title": "Active",
             "default": true
+          },
+          "image_url": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Image Url",
+            "default": ""
           }
         },
         "type": "object",
@@ -3436,6 +4914,71 @@
         ],
         "title": "PriceRequest"
       },
+      "PrivateVerificationRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 4,
+            "title": "Request Id"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Reason",
+            "default": "前台人工核验"
+          },
+          "actual_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Start"
+          },
+          "room_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room Id"
+          },
+          "actual_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "request_id"
+        ],
+        "title": "PrivateVerificationRequest"
+      },
       "ReasonRequest": {
         "properties": {
           "reason": {
@@ -3470,6 +5013,18 @@
             "maxLength": 500,
             "minLength": 1,
             "title": "Reason"
+          },
+          "amount_cents": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Cents"
           }
         },
         "type": "object",
@@ -3556,6 +5111,26 @@
         ],
         "title": "ReturnRequest"
       },
+      "ReviewRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason"
+          },
+          "approve": {
+            "type": "boolean",
+            "title": "Approve"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "approve"
+        ],
+        "title": "ReviewRequest"
+      },
       "RoomCodeRequest": {
         "properties": {
           "active": {
@@ -3589,10 +5164,37 @@
       },
       "TicketOrderRequest": {
         "properties": {
-          "visit_date": {
+          "contact_phone": {
             "type": "string",
-            "format": "date",
+            "pattern": "^1[3-9][0-9]{9}$",
+            "title": "Contact Phone"
+          },
+          "visit_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Visit Date"
+          },
+          "day_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "WEEKDAY",
+                  "HOLIDAY"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Type"
           },
           "adult_count": {
             "type": "integer",
@@ -3609,7 +5211,7 @@
         },
         "type": "object",
         "required": [
-          "visit_date",
+          "contact_phone",
           "adult_count",
           "child_count"
         ],
@@ -3679,6 +5281,46 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VerificationRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 4,
+            "title": "Request Id"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Reason",
+            "default": "前台人工核验"
+          },
+          "actual_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Start"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "request_id"
+        ],
+        "title": "VerificationRequest"
       }
     },
     "securitySchemes": {

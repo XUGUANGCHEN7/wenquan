@@ -18,13 +18,12 @@ def create_booking(db, member_id="member-rooms", slots=(0,), expected_hour=9):
     )
 
 
-def test_continuous_slots_use_same_room_interval_and_only_final_cleaning(db):
+def test_continuous_slots_use_same_room_interval(db):
     make_member(db, "member-rooms")
     booking, order = create_booking(db, slots=(0, 1))
     assert order.amount_cents == 24_000
     assert booking.start_at == datetime(2026, 11, 3, 10, 0)
     assert booking.end_at == datetime(2026, 11, 3, 14, 30)
-    assert booking.cleaning_end_at == datetime(2026, 11, 3, 15, 0)
     assert booking.expires_at - booking.created_at == timedelta(minutes=15)
 
 

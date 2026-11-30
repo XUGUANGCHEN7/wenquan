@@ -3,7 +3,7 @@ from test_ticket_verification_flow import pay
 
 
 def test_order_detail_by_real_id_includes_all_ticket_numbers(client, member_headers, frontdesk_headers):
-    created = client.post("/api/v1/tickets/orders", headers=member_headers, json={
+    created = client.post("/api/v1/tickets/orders", headers=member_headers, json={"contact_phone": "13800138000",
         "visit_date": str(date.today()), "adult_count": 2, "child_count": 1}).json()
     pay(client, created["order_no"], member_headers)
     listed = client.get("/api/v1/orders", headers=member_headers).json()

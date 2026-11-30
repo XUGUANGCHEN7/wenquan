@@ -23,10 +23,10 @@ describe("operations formatting", () => {
     expect(formatDateTime(null)).toBe("—")
   })
 
-  it("keeps rooms and lockers unavailable while hiding internal turnover states", () => {
-    expect(statusText("PENDING_CLEANING")).toBe("暂不可用")
-    expect(statusText("CLEANING")).toBe("暂不可用")
+  it("formats room usage and pending card recovery states", () => {
+    expect(statusText("AWAITING_CARD_CLEAR")).toBe("等待清卡")
     expect(statusText("FREE")).toBe("空闲")
+    expect(statusText("DISABLED")).toBe("停用")
     expect(statusText("ACTIVE")).toBe("使用中")
   })
 })

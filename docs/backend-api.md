@@ -336,7 +336,7 @@ X-Request-ID: web-20261102-0001
 
 ## 9. 私汤预约（会员端）
 
-一期 17 间房，每日五场，每场使用 120 分钟，最后统一清洁 30 分钟：
+一期 17 间房，每日五场，每场使用 120 分钟：
 
 | `slot_index` | 场次 |
 |---|---|
@@ -344,7 +344,7 @@ X-Request-ID: web-20261102-0001
 | 1 | 12:30–14:30 |
 | 2 | 15:00–17:00 |
 | 3 | 17:30–19:30 |
-| 4 | 20:00–22:00（清洁至 22:30） |
+| 4 | 20:00–22:00 |
 
 ### 9.1 查询场次及单场可售量
 
@@ -358,7 +358,7 @@ X-Request-ID: web-20261102-0001
 }
 ```
 
-`available` 是满足完整使用+清洁区间的真实房间数，不是固定 17。维修、人工占用、已售预约和实际未结束使用都会扣减。
+`available` 是满足完整使用区间的真实房间数，不是固定 17。维修、人工占用、已售预约和实际未结束使用都会扣减。
 
 ### 9.2 查询连续场次库存与价格
 
@@ -401,7 +401,6 @@ X-Request-ID: web-20261102-0001
   "expected_arrival_at":"2026-11-05T10:20:00+08:00",
   "start_at":"2026-11-05T02:00:00",
   "end_at":"2026-11-05T06:00:00",
-  "cleaning_end_at":"2026-11-05T06:30:00",
   "expires_at":"2026-11-02T12:15:00",
   "booking_status":"PENDING",
   "room_number":null
@@ -502,7 +501,7 @@ X-Request-ID: web-20261102-0001
 }
 ```
 
-创建时绑定当次 `room_use_id` 和价格快照。房间空闲/清洁/维护、商家停用、商品缺货或跨商家购物车会被拒绝。
+创建时绑定当次 `room_use_id` 和价格快照。房间空闲/维护、商家停用、商品缺货或跨商家购物车会被拒绝。
 
 ### 10.6 查询点餐订单
 
@@ -539,16 +538,16 @@ X-Request-ID: web-20261102-0001
 `GET /api/v1/operations/rooms/board`
 
 ```json
-[{"id":"room-01","number":"01","status":"ACTIVE","room_use_id":"use_xxx","booking_id":"pbo_xxx","actual_end_at":"2026-11-02T14:00:00","cleaning_end_at":"2026-11-02T14:30:00"}]
+[{"id":"room-01","number":"01","status":"ACTIVE","room_use_id":"use_xxx","booking_id":"pbo_xxx","actual_end_at":"2026-11-02T14:00:00"}]
 ```
 
-`status`：`FREE` 空闲、`ACTIVE` 使用中、`MAINTENANCE` 维护/人工占用。2026-11-29 最新规则：结束使用直接完成本次使用及预约，释放房间；无维护、停用或其他未结束使用时，房态为 `FREE`。旧版 `PENDING_CLEANING/CLEANING` 状态仅保留兼容，迁移会补释放已经结束的旧记录并保留审计。
+`status`：`FREE` 空闲、`ACTIVE` 使用中、`MAINTENANCE` 维护/人工占用。2026-11-29 最新规则：结束使用直接完成本次使用及预约，释放房间；无维护、停用或其他未结束使用时，房态为 `FREE`。
 
 ### 11.2 到店分房
 
 新建私汤预约 `POST /api/v1/rooms/bookings` 需提供必填 `contact_phone`，支持手机号或固定电话（7–15 位数字，可含开头 `+`、空格、括号和短横线，最长 24 字符）。号码作为本笔预约的联系信息独立保存，不修改或验证会员绑定手机号。预约详情、所属订单查询和订单详情均返回 `contact_phone`；历史未预留记录为 `null`，前台显示“未预留”。
 
-`GET /api/v1/operations/rooms/bookings/{booking_id}/available-rooms`，前台/管理员查询该已支付、待使用预约当前可绑定的房间。可选查询参数 `actual_start`、`actual_end`；传入 `actual_end` 时须同时传入 `actual_start`，按票面北京时间录入（无时区字符串；带时区输入会转换为北京时间）。返回 `rooms: [{id, number}]`、`actual_start`、`actual_end_at`、`cleaning_end_at`。会排除停用、占用、维护和无法覆盖所选完整使用时段及最后 30 分钟清洁的房间，同时排除退款审核中的预约。预览不预占房间，实际提交时重新检查。不传 `actual_end` 的旧客户端保持按开始时间和购买时长预览的行为。
+`GET /api/v1/operations/rooms/bookings/{booking_id}/available-rooms`，前台/管理员查询该已支付、待使用预约当前可绑定的房间。可选查询参数 `actual_start`、`actual_end`；传入 `actual_end` 时须同时传入 `actual_start`，按票面北京时间录入（无时区字符串；带时区输入会转换为北京时间）。返回 `rooms: [{id, number}]`、`actual_start`、`actual_end_at`。会排除停用、占用、维护和无法覆盖所选完整使用时段的房间，同时排除退款审核中的预约。预览不预占房间，实际提交时重新检查。不传 `actual_end` 的旧客户端保持按开始时间和购买时长预览的行为。
 
 `POST /api/v1/operations/rooms/bookings/{booking_id}/assign`
 
@@ -558,10 +557,10 @@ X-Request-ID: web-20261102-0001
 
 `binding_id` 可选；传入时必须是 `BOUND` 手牌绑定，用于关联本次私汤使用。另支持可选 `room_id` 指定房间；所选房间不可用时返回 `409 SELECTED_ROOM_UNAVAILABLE`，不会自动替换或核销此预约。不传时保留原自动分房行为，供旧客户端兼容。
 
-`POST /api/v1/operations/rooms/verify-code` 的请求为 `{code, request_id, reason, room_id?, actual_start?, actual_end?}`。Web 默认把票面 `start_at/end_at` 填入使用开始、结束时间，管理员可修改；前台角色仅可按原票面时间核销，修改时间返回 `403 USE_TIME_ADMIN_REQUIRED`。结束必须晚于开始，否则返回 `422 USE_INTERVAL_INVALID`。调整只记录本次房间使用时段，不改原票面、订单金额，不自动补收或退款。Web 修改时间立即清空已选房间及勾选确认，按新时段重查后重新选房；指定房间的提交同样锁定资源并检查完整区间。相同请求号可重试相同房间和时间；若预约已核验且请求指定另一房间或时间，返回 `409 PRIVATE_VERIFICATION_REQUEST_CONFLICT`，不改变原记录。审计记录保存操作人、原因、房号及使用时间。Web 不展示清洁时间。未传 `actual_end` 的旧客户端保持原计时方式。
+`POST /api/v1/operations/rooms/verify-code` 的请求为 `{code, request_id, reason, room_id?, actual_start?, actual_end?}`。Web 默认把票面 `start_at/end_at` 填入使用开始、结束时间，管理员可修改；前台角色仅可按原票面时间核销，修改时间返回 `403 USE_TIME_ADMIN_REQUIRED`。结束必须晚于开始，否则返回 `422 USE_INTERVAL_INVALID`。调整只记录本次房间使用时段，不改原票面、订单金额，不自动补收或退款。Web 修改时间立即清空已选房间及勾选确认，按新时段重查后重新选房；指定房间的提交同样锁定资源并检查完整区间。相同请求号可重试相同房间和时间；若预约已核验且请求指定另一房间或时间，返回 `409 PRIVATE_VERIFICATION_REQUEST_CONFLICT`，不改变原记录。审计记录保存操作人、原因、房号及使用时间。未传 `actual_end` 的旧客户端保持原计时方式。
 
 ```json
-{"room_use_id":"use_xxx","room_number":"01","status":"ACTIVE","actual_end_at":"2026-11-05T12:25:00","cleaning_end_at":"2026-11-05T12:55:00"}
+{"room_use_id":"use_xxx","room_number":"01","status":"ACTIVE","actual_end_at":"2026-11-05T12:25:00"}
 ```
 
 实际使用从分房时间起算购买总时长。晚到导致与下一笔预约冲突且无其他房时，返回 `409 ASSIGNMENT_CONFLICT`，不能强行分房或覆盖已售预约。
@@ -578,26 +577,7 @@ X-Request-ID: web-20261102-0001
 
 响应 `{"room_use_id":"use_xxx","status":"COMPLETED"}`。结束使用后立即释放本次房间占用；没有维护、停用或其他未结束使用时，房态看板返回 `FREE`。其他预约和占用区间仍参与下一次分房检查。
 
-### 11.4 开始/完成清洁
-
-- `POST /api/v1/operations/rooms/uses/{room_use_id}/cleaning/start`
-- `POST /api/v1/operations/rooms/uses/{room_use_id}/cleaning/complete`
-
-均无请求体。开始清洁响应：
-
-```json
-{"room_use_id":"use_xxx","status":"CLEANING","started_at":"2026-11-02T14:01:00"}
-```
-
-完成响应：
-
-```json
-{"room_use_id":"use_xxx","status":"COMPLETED","completed_at":"2026-11-02T14:31:00"}
-```
-
-上述清洁接口仅保留旧客户端兼容。2026-11-29 起，`POST /operations/rooms/uses/{room_use_id}/finish` 直接返回 `COMPLETED` 并释放房间，不再要求调用清洁接口；重复结束同一记录返回成功，不重复记审计、不影响下一位客人的使用。房间停用、维护占用和后续预约仍按原规则检查。旧流程中已结束但滞留的房间通过迁移 `b4c5d6e7f8a9` 释放；该数据迁移不自动回退已完成的房间状态，历史恢复使用迁移前备份。
-
-### 11.5 创建维修/人工占用
+### 11.4 创建维修/人工占用
 
 Web 当前使用 `POST /api/v1/operations/rooms/{room_id}/maintenance`，请求 `{ "enabled": true|false, "reason": "处理备注" }`。前台/管理员可设置或取消维修，不传日期范围；设置后房间持续维修，直到手动取消。取消维修恢复可分配状态，但不结束当前使用、不修改预约或付款/加钟占用。旧 Web 当前生效的 `MAINTENANCE/MANUAL` 占用区间会在取消维修时结束并保留审计，未来尚未开始的占用不变。重复设置同一状态不重复记录状态审计。房态看板增加 `maintenance` 布尔字段，供 Web 判断可执行的维修操作。以下日期区间接口保留旧客户端兼容。
 
@@ -609,7 +589,7 @@ Web 当前使用 `POST /api/v1/operations/rooms/{room_id}/maintenance`，请求 
 
 `kind` 为 `MAINTENANCE` 或 `MANUAL`；结束时间必须晚于开始时间。响应 `{"id":"blk_xxx","status":"RECORDED"}`。
 
-### 11.6 创建加钟订单
+### 11.5 创建加钟订单
 
 `POST /api/v1/operations/rooms/uses/{room_use_id}/extensions`，HTTP 201。
 
@@ -617,13 +597,13 @@ Web 当前使用 `POST /api/v1/operations/rooms/{room_id}/maintenance`，请求 
 {"binding_id":"bin_xxx"}
 ```
 
-要求房间使用中、手牌 `BOUND` 且与本次 `room_use_id` 一致。价格/时长来自 `extension_price_cents`、`extension_minutes` 配置，并重新检查后续占用和清洁区间。
+要求房间使用中、手牌 `BOUND` 且与本次 `room_use_id` 一致。价格/时长来自 `extension_price_cents`、`extension_minutes` 配置，并重新检查后续占用。
 
 ```json
 {"extension_id":"ext_xxx","order_no":"EX202611020001","amount_cents":12000,"status":"PENDING","task":null}
 ```
 
-支付确认后创建加钟占用和 `EXTEND_ROOM` 设备任务，响应中的 `task` 为任务对象。只有真实设备成功回传才将使用/清洁结束时间延长；UNKNOWN 不得重试写卡。加钟价格配置是开发值，正式规则待确认。
+支付确认后创建加钟占用和 `EXTEND_ROOM` 设备任务，响应中的 `task` 为任务对象。只有真实设备成功回传才将使用结束时间延长；UNKNOWN 不得重试写卡。加钟价格配置是开发值，正式规则待确认。
 
 ## 12. 手牌、押金与柜位
 
@@ -705,15 +685,9 @@ Web 当前使用 `POST /api/v1/operations/rooms/{room_id}/maintenance`，请求 
 
 归还先记录并创建退款/清卡任务。清卡失败不剥夺应退押金，但卡片隔离，不能再发；`refund_status=SUCCESS` 只能由渠道结果证实。
 
-### 12.6 柜位清理完成并释放
+### 12.6 柜位自动释放
 
-`POST /api/v1/operations/lockers/{locker_id}/cleaned`
-
-```json
-{"reason":"手牌已回收，柜内已清理"}
-```
-
-仅柜位 `CLEANING` 且绑定 `CLEARED/CLEAR_FAILED` 时允许；响应 `{"id":"locker-001","status":"FREE"}`。发卡后同一手牌再次使用仍绑定原柜，不重新分柜。
+归还手牌后，柜位进入 `AWAITING_CARD_CLEAR`。清卡结果为成功或明确失败时自动释放柜位和预留；失败卡片隔离，不能重新发放。结果为 `UNKNOWN` 时继续占用，等待设备异常处理。重复设备回传不会重复释放。
 
 ## 13. Windows 设备任务
 
@@ -1029,13 +1003,13 @@ Web 当前使用 `POST /api/v1/operations/rooms/{room_id}/maintenance`，请求 
 5. `GET /tickets/orders/{order_no}` 查询每张 `ticket_no`。
 6. 前台逐人调用 `POST /operations/tickets/admit`，不能整单一次性核销。
 
-### 17.2 私汤预约、分房、清洁
+### 17.2 私汤预约、分房
 
 1. `GET /rooms/slots`、`GET /rooms/availability` 查询完整区间库存。
 2. `POST /rooms/bookings` 创建 15 分钟预占订单。
 3. 支付确认后 `GET /rooms/bookings/{booking_id}` 查看确认状态。
-4. 到店后前台调用 `/operations/rooms/bookings/{booking_id}/assign`，重新检查实际使用+清洁。
-5. 使用结束依次调用 `finish`、`cleaning/start`、`cleaning/complete`。
+4. 到店后前台调用 `/operations/rooms/bookings/{booking_id}/assign`，重新检查实际使用。
+5. 使用结束调用 `finish`，立即释放本次房间占用。
 6. 分房冲突只记录异常，不能强制覆盖下一笔已售预约。
 
 ### 17.3 房间点餐
@@ -1053,7 +1027,7 @@ Web 当前使用 `POST /api/v1/operations/rooms/{room_id}/maintenance`，请求 
 2. 微信支付确认后 `POST /operations/cards/issue` 预占柜位并创建任务。
 3. 设备服务依次 `poll → claim → start → result`。
 4. 实物归还调用 `/operations/cards/{binding_id}/return`。
-5. 退款渠道确认后查询异常/退款状态；清卡完成后 `/operations/lockers/{locker_id}/cleaned`。
+5. 退款渠道确认后查询异常/退款状态；清卡结果明确后自动释放柜位，未知结果保持占用。
 
 ## 18. 常用错误码速查
 
@@ -1065,7 +1039,7 @@ Web 当前使用 `POST /api/v1/operations/rooms/{room_id}/maintenance`，请求 
 | `PAYMENT_METHOD_CONFLICT` | 更换订单已有支付方式或误用 Mock 确认 |
 | `WECHAT_ONLY` | 充值/押金尝试余额支付 |
 | `TICKET_ALREADY_USED` | 已使用门票进入人工退款 |
-| `ASSIGNMENT_CONFLICT` | 晚到分房与后续预约/清洁冲突 |
+| `ASSIGNMENT_CONFLICT` | 晚到分房与后续预约冲突 |
 | `ROOM_NOT_AVAILABLE` | 点餐房间无有效使用记录 |
 | `SINGLE_MERCHANT_REQUIRED` | 点餐订单跨多个商家 |
 | `MERCHANT_UNAVAILABLE` | 停用商家尝试接收新订单 |
@@ -1108,3 +1082,30 @@ Invoke-RestMethod "$base/admin/merchants" -Method Post -Headers $admin -Body '{"
 ```
 
 调试时同时记录 HTTP 状态、响应 `code` 和 `X-Request-ID`，不要只记录 `message`。
+
+
+## 2026-11-30 公共票预留电话与人工分柜
+
+- 公共票创建 `POST /tickets/orders` 必填 `contact_phone`，去除首尾空白后为11位中国大陆手机号；按订单独立保存，不修改会员注册电话，历史票为空。
+- 柜位 `zone` 为 `MALE/FEMALE/UNASSIGNED`。旧柜号不推测性别，初始未分区。
+- `POST /operations/lockers/expand`：`{zone:MALE|FEMALE,count:1..500}`，自动追加不重复的 M/F 柜号。`PUT /operations/lockers/{id}/zone`：仅空闲柜可调整。
+- `POST /operations/tickets/admit-batch` 新增可选 `locker_assignments:{票券号:柜位ID}`。仅允许已选票券、不同空闲且已分区的柜位；先锁定柜位，核验与人工占用在同一事务提交。任一冲突整批回滚；同请求号不能更改分柜，已核验票不重复分柜。
+- 最新 Web 改用 `locker_zones:{票券号:"MALE"|"FEMALE"}`，逐票仅选择柜区，服务端按数字编号从小到大自动分配空闲柜号。字段非空时必须覆盖全部已选票券，不能混用 `locker_assignments`；省略柜区的旧调用继续兼容。返回原有 `locker_assignments`（实际柜位ID），新增 `locker_zones` 和 `locker_allocations:{票券号:{id,number,zone}}`，用于展示结果。重复请求号需柜区选择相同，返回原结果且不再分柜；柜位已结束使用后重放也不重新占用。锁定候选柜位并检查有效人工使用记录；停用、删除、占用柜位均不选，任一柜区不足返回409 `LOCKER_ZONE_FULL`，整批不核销、不占柜。人工结束及设备隔离规则保持。
+- `POST /operations/lockers/{id}/finish`：`{reason,manual_use_id}`。只结束匹配的本次人工占用，不改票券核验状态、不退款、不生成设备任务；旧页面不能结束下一位客人的占用。旧设备绑定不通过该入口释放。
+- 接口限前台/管理员。人工分柜、扩充、改区、结束均保留审计。
+- 迁移 `e7f8a9b0c1d2` 增加订单电话、柜区与人工使用记录，不改现有柜号或设备绑定。运行库已在迁移前备份。
+
+
+## 2026-11-30 柜位检索与删除调整
+
+- Web 仅显示男柜区、女柜区，原未分区柜号全部划入女柜区，柜号不变；后续区域调整仅允许这两区。
+- 支持当前柜区柜号搜索（如 200、M200）、状态筛选、每页20/50/100条与页码跳转，按柜号数字顺序排序。
+- `DELETE /operations/lockers/{id}` 限前台/管理员，空闲或停用且没有有效人工使用记录时可删除。柜位标记 `active=false`，保留历史关联与删除审计，不再出现在柜位和票券分配列表；旧发卡接口同样排除已删除柜位。重复删除不产生重复审计；设置柜号范围时可恢复原柜位ID，不另建同号柜位。
+- 迁移 `f8a9b0c1d2e3` 增加柜位保留/删除标志 `active`，将原未分区柜号移到女柜区并逐条记审计；既有占用状态不变，迁移前已备份运行库。
+
+### 编辑、停用与柜号总数量
+
+- Web 默认只读，点击“编辑”后显示柜位操作和总数量设置，“完成编辑”收起操作。状态筛选新增“停用”。
+- `PUT /operations/lockers/{id}/enabled`：`{enabled:false}` 将空闲柜位改为 `DISABLED`，`{enabled:true}` 将停用柜位恢复 `FREE`。停用仍在总览中、计入柜区总数量；人工分柜和旧发卡均排除停用柜位。仅前台/管理员可操作，已删除返回404，使用中、绑定、预占或仍有关联使用记录返回409。重复相同设置不重复审计。
+- `PUT /operations/lockers/total`：`{zone:"MALE"|"FEMALE",total:0..5000}`，返回 `{zone,total,added,removed}`。总数包含停用，且明确对应编号1至N：100→50→100分别为1至100、1至50、1至100。保留范围内原柜位，补齐缺号，移除范围外或重复序号柜位（软删除）；重新增加优先恢复本区原柜位ID、状态及历史，新增使用M/F前缀与三位补零，原女柜区001等无前缀号码不变。恢复记 `LOCKER_RESTORED` 审计，`added` 包含恢复数量。即使数量相同，也执行范围校正；已有完整范围的重复提交不重复创建或审计。
+- 待移除/恢复柜位存在占用或所需柜号属于其他柜区时，返回409 `LOCKER_TOTAL_CONFLICT` 及对应柜号，整次调整不生效，不修改其他柜区。原扩充接口保留兼容，Web 改用总数量接口。以上修改不需要新增数据库迁移。

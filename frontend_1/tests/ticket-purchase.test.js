@@ -36,7 +36,13 @@ test("public purchase loads all server prices and submits the selected day type 
   state.changeCount("child", 1)
   assert.equal(state.total.value, "76.00")
   await state.submit()
-  assert.deepEqual(sent, [{ day_type: "HOLIDAY", adult_count: 1, child_count: 1 }])
+  assert.equal(sent.length, 0)
+  state.contactPhone.value = "invalid"
+  await state.submit()
+  assert.equal(sent.length, 0)
+  state.contactPhone.value = " 13800138000 "
+  await state.submit()
+  assert.deepEqual(sent, [{ day_type: "HOLIDAY", adult_count: 1, child_count: 1, contact_phone: "13800138000" }])
   assert.deepEqual(paid, [["NEW-ORDER", "WECHAT"]])
   state.selectPayment("BALANCE")
   assert.equal(state.paymentMethod.value, "WECHAT")

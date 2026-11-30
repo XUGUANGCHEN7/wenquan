@@ -3,7 +3,7 @@ import { createPrivateVerification } from "./privateVerification"
 import type { TicketOrderLookup } from "./ticketVerification"
 
 const choices = { rooms: [{ id: "room-03", number: "03" }, { id: "room-04", number: "04" }],
-  actual_start: "2026-11-29T10:00:00", actual_end_at: "2026-11-29T12:00:00", cleaning_end_at: "2026-11-29T12:30:00" }
+  actual_start: "2026-11-29T10:00:00", actual_end_at: "2026-11-29T12:00:00" }
 const ticketTimes = { start_at: "2026-11-29T10:00:00", end_at: "2026-11-29T12:00:00" }
 
 it("private scans only query; explicit selection is required to verify the same order", async () => {

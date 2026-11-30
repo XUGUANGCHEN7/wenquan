@@ -4,7 +4,7 @@ from test_ticket_verification_flow import pay
 
 
 def make_order(client, member_headers, count=3):
-    response = client.post("/api/v1/tickets/orders", headers=member_headers, json={
+    response = client.post("/api/v1/tickets/orders", headers=member_headers, json={"contact_phone": "13800138000",
         "visit_date": str(date.today()), "adult_count": count, "child_count": 0})
     assert response.status_code == 201, response.text
     order = response.json()

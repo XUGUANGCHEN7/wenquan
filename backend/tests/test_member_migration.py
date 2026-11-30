@@ -32,14 +32,14 @@ def test_member_migration_preserves_existing_identity_and_balance(tmp_path, part
         # Development startup uses create_all: it can create a new table but cannot add member columns.
         from app.modules.identity.models import MemberSession
         MemberSession.__table__.create(engine)
-    migrate('head')
+    migrate('b4c5d6e7f8a9')
     with engine.connect() as conn:
         row = conn.execute(text("SELECT nickname,phone,phone_verified_at,status FROM members WHERE id='old'")).one()
         assert tuple(row) == ('老会员', None, None, 'ACTIVE')
         assert tuple(conn.execute(text("SELECT principal_cents,gift_cents FROM member_accounts WHERE member_id='old'")).one()) == (2300,200)
     assert 'member_sessions' in inspect(engine).get_table_names()
     migrate('af3dbb89f3d4')
-    migrate('head')
+    migrate('b4c5d6e7f8a9')
     with engine.connect() as conn:
         assert conn.execute(text("SELECT member_id FROM member_identities WHERE id='old-id'")).scalar() == 'old'
         assert conn.execute(text("SELECT principal_cents FROM member_accounts WHERE member_id='old'")).scalar() == 2300

@@ -68,7 +68,7 @@ async function logout() {
       <template v-else-if="section === 'notice'">
         <text class="service-copy">点餐价格、库存及支付结果以服务端确认为准。私汤房送餐需有有效使用记录；公共餐厅点餐到店取餐。</text>
         <text class="service-copy">私汤预约时不选择具体房号，到店后由前台分房，实际使用从前台分房起算。</text>
-        <text class="service-copy">连续场次需相邻，作为一个订单预约，仅末场清洁。房间库存、价格和时间以预约页面及服务端最终确认为准。</text>
+        <text class="service-copy">连续场次需相邻，作为一个订单预约。房间库存、价格和时间以预约页面及服务端最终确认为准。</text>
         <text class="service-copy">待支付预约预占保留15分钟。晚到冲突、取消与退款按现有业务规则由前台协助处理。</text>
         <text class="service-copy">公共浴池门票付款后30天内有效，须符合工作日票或节假日票适用日期；节假日包含周六、周日及后台配置节假日。请在订单详情查看票券及核验二维码。</text>
       </template>
