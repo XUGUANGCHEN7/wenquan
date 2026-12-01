@@ -39,11 +39,12 @@ onMounted(load)
   </PageHeader>
   <DataState :loading="loading" :error="error" :empty="!report" @retry="load">
     <p v-if="report" class="page-note">统计区间：{{ report.period_start }} 至 {{ report.period_end }}</p>
-    <section v-if="report" class="panel"><div class="panel-head"><h2>收入财务</h2><span class="operator-tag">合计 {{ formatMoney(incomeTotal) }}</span></div>
+    <section v-if="report" class="panel"><div class="panel-head"><h2>收入财务</h2></div>
       <div class="metric-grid compact-metrics">
         <article class="metric-card"><span>公共浴室票券收入</span><strong>{{ formatMoney(report.ticket_revenue_cents) }}</strong><small>已支付票券订单</small></article>
         <article class="metric-card"><span>私汤收入</span><strong>{{ formatMoney(report.private_revenue_cents) }}</strong><small>已支付私汤订单</small></article>
         <article class="metric-card"><span>点餐收入</span><strong>{{ formatMoney(report.dining_revenue_cents) }}</strong><small>已支付且可送达订单</small></article>
+        <article class="metric-card income-total"><span>收入合计</span><strong>{{ formatMoney(incomeTotal) }}</strong><small>公共浴室票券＋私汤＋点餐</small></article>
       </div>
     </section>
     <section v-if="report" class="panel"><div class="panel-head"><h2>非收入财务</h2><span class="muted">充值与押金不是票款收入</span></div>
@@ -62,3 +63,7 @@ onMounted(load)
     </section>
   </DataState>
 </template>
+
+<style scoped>
+.income-total { border-color: #bcd8cd; background: #edf7f2; }
+</style>
