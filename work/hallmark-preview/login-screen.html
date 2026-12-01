@@ -1,0 +1,22 @@
+<main class="role-landing theme-@@THEME@@" data-theme="@@THEME@@" aria-label="@@NAME@@ 工作台角色选择页">
+  <section class="intro-pane" aria-label="蜀南温泉运营工作台">
+    <canvas class="water-light" aria-hidden="true" width="400" height="620"></canvas>
+    <div class="intro-content">
+      <div class="landing-brand">蜀南温泉<span>运营工作台</span></div>
+      <h1>让每一次到店，<br />都有可核验的<br class="desktop-break" />事实。</h1>
+      <p class="intro-description">统一会员、票券、私汤库存、储值账本与设备任务的运营中枢。价格、余额和支付状态只由服务端决定。</p>
+      <div class="environment-note"><strong>模拟环境</strong><p>开发登录、微信支付与设备均为明确标注的 Mock，不代表真实商户或硬件联调成功。</p></div>
+    </div>
+  </section>
+  <section class="role-pane" aria-label="工作台角色入口">
+    <header class="role-pane-heading"><span class="theme-name">@@NAME@@</span><h2>选择工作台角色</h2></header>
+    <div class="role-entries">
+      <article class="role-entry" data-role="frontdesk"><span class="role-initial" aria-hidden="true">前</span><h3>前台核验</h3><p>人工验票、到店分房、手牌与柜位操作</p><button type="button" data-role="frontdesk" aria-label="进入前台核验工作台" aria-pressed="false">进入工作台</button></article>
+      <article class="role-entry" data-role="merchant"><span class="role-initial" aria-hidden="true">商</span><h3>接单商家</h3><p>查看已付款且可送达的点餐，更新制作与送达</p><button type="button" data-role="merchant" aria-label="进入接单商家工作台" aria-pressed="false">进入工作台</button></article>
+      <article class="role-entry" data-role="finance"><span class="role-initial" aria-hidden="true">财</span><h3>财务</h3><p>本金/赠送流水、退款异常、日结与对账</p><button type="button" data-role="finance" aria-label="进入财务工作台" aria-pressed="false">进入工作台</button></article>
+      <article class="role-entry" data-role="admin"><span class="role-initial" aria-hidden="true">管</span><h3>管理员</h3><p>全量运营权限、配置、审计与异常处理</p><button type="button" data-role="admin" aria-label="进入管理员工作台" aria-pressed="false">进入工作台</button></article>
+    </div>
+    <p class="role-feedback" role="status" aria-live="polite">界面预览，点击入口仅展示角色选择状态。</p>
+    <p class="role-footnote">正式环境必须替换为受控的身份服务与角色授权，不保留静态开发令牌。</p>
+  </section>
+</main>

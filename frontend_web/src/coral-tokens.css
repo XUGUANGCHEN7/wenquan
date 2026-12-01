@@ -1,0 +1,51 @@
+/* Hallmark · shape: app screen · theme: Coral (by request) · scope: app · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V4 · signature: verification, ledger and merchant catalog on warm paper */
+:root {
+  color-scheme: light;
+  --font-body: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  --font-figures: "Cascadia Code", Consolas, monospace;
+  --paper: #f1ede8;
+  --surface: #fcfaf6;
+  --surface-2: #eae4dd;
+  --ink: #29231f;
+  --muted: #6a6058;
+  --line: #d7cfc5;
+  --line-strong: #b7a99b;
+  --accent: #a94d39;
+  --accent-soft: #f6e5df;
+  --focus: #a64c38;
+  --primary: #2c2520;
+  --on-primary: #fff9ef;
+  --danger: #a43131;
+  --danger-soft: #fbe9e5;
+  --danger-line: #dbb7ac;
+  --warn: #805215;
+  --warn-soft: #f8efdf;
+  --warn-line: #ddceb1;
+  --success: #286148;
+  --success-soft: #e9f1e9;
+  --success-line: #b9cfbd;
+  --info: #315b85;
+  --info-soft: #e8eef5;
+  --neutral: #625950;
+  --neutral-soft: #eae5df;
+  --transparent: transparent;
+  --green: var(--accent);
+  --green-dark: var(--ink);
+  --gold: var(--muted);
+  --lit: #ffffffb8;
+  --edge-shade: #59412624;
+  --cast-shade: #59412636;
+  --shadow-stock: inset 1px 1px 0 var(--lit), inset 0 -1px 0 var(--edge-shade), 3px 4px 8px -5px var(--cast-shade);
+  --shadow-control: inset 1px 1px 0 var(--lit), inset 0 -1px 0 var(--edge-shade), 5px 4px 8px -4px var(--cast-shade);
+  --shadow-control-hover: inset 1px 1px 0 var(--lit), 7px 6px 12px -5px var(--cast-shade);
+  --texture-cotton: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.035'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cpath d='M0 0h220v220H0z' filter='url(%23f)'/%3E%3C/svg%3E");
+  --radius-panel: 8px;
+  --radius-control: 6px;
+  --page-gutter: 32px;
+  --space-0: 0; --space-1: 4px; --space-2: 8px; --space-3: 12px;
+  --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-7: 28px;
+  --space-8: 32px; --space-9: 36px; --space-10: 40px; --space-11: 44px;
+  --space-12: 48px; --space-13: 52px; --space-14: 56px; --space-15: 60px;
+  --space-16: 64px;
+}

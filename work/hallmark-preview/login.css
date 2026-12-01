@@ -1,0 +1,63 @@
+/* Hallmark · shape: app screen · themes: Coral, Refract, Atelier (by request) · nav: four existing operator roles · signature: verified arrival and role selection · scope: app · copy: verbatim · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V4 · weakest: V, keep the four roles and two-column structure for a fair theme comparison */
+/* Hallmark · sweep: Floor 0 FAIL, Reflex 0, WARN 0 · finish-review: subagent, 3 material findings resolved · no photo assets */
+@@TOKENS@@
+[data-theme="coral"],[data-theme="atelier"]{--login-fibre:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.045'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cpath d='M0 0h220v220H0z' filter='url(%23f)'/%3E%3C/svg%3E");--login-lit:light-dark(#ffffffb8,#ffffff16);--login-shade:light-dark(#59412636,#00000055);--login-edge:light-dark(#59412624,#ffffff18)}
+#hallmark-login-preview .role-landing{width:100%;max-width:1440px;margin:var(--space-0) auto;min-height:770px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:var(--paper);color:var(--ink);font:14px/1.65 var(--font-sans);text-align:left}
+#hallmark-login-preview *{box-sizing:border-box}
+#hallmark-login-preview [hidden]{display:none!important}
+#hallmark-login-preview .preview-stage{min-height:770px;display:grid}
+#hallmark-login-preview .intro-pane{position:relative;display:flex;align-items:center;padding:var(--space-8);background:var(--surface-2);border-right:1px solid var(--rule);overflow:clip}
+#hallmark-login-preview .intro-content{position:relative;z-index:1;width:100%;padding:var(--space-6) var(--space-4)}
+#hallmark-login-preview .landing-brand{display:flex;align-items:center;gap:var(--space-4);font:var(--heading-weight) 18px/1.5 var(--font-heading);margin-bottom:var(--space-8)}
+#hallmark-login-preview .landing-brand span{font:400 12px/1.5 var(--font-sans);color:var(--muted);padding-left:var(--space-4);border-left:1px solid var(--rule)}
+#hallmark-login-preview h1,#hallmark-login-preview h2,#hallmark-login-preview h3{margin:var(--space-0);font-family:var(--font-heading);font-weight:var(--heading-weight);color:var(--ink);min-width:0;overflow-wrap:break-word;text-wrap:balance}
+#hallmark-login-preview h1{font-size:42px;line-height:1.35}
+#hallmark-login-preview .intro-description{font-size:14px;line-height:1.9;color:var(--muted);max-width:38em;margin:var(--space-6) var(--space-0) var(--space-8)}
+#hallmark-login-preview .environment-note{padding-top:var(--space-5);border-top:1px solid var(--rule);max-width:38em}
+#hallmark-login-preview .environment-note strong{font-size:12px;font-weight:500;color:var(--ink)}
+#hallmark-login-preview .environment-note p{font-size:12px;line-height:1.8;color:var(--muted);margin:var(--space-2) var(--space-0) var(--space-0)}
+#hallmark-login-preview .role-pane{display:flex;flex-direction:column;justify-content:center;padding:var(--space-8);background:var(--paper);min-width:0}
+#hallmark-login-preview .role-pane-heading{margin-bottom:var(--space-6)}
+#hallmark-login-preview .theme-name{display:block;width:fit-content;font-size:12px;line-height:1.6;color:var(--muted);margin-bottom:var(--space-3)}
+#hallmark-login-preview h2{font-size:27px;line-height:1.4}
+#hallmark-login-preview .role-entries{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--space-3)}
+#hallmark-login-preview .role-entry{display:flex;flex-direction:column;align-items:flex-start;padding:var(--space-5);min-height:218px;border:1px solid var(--rule);border-radius:var(--radius-surface);background:var(--surface);box-shadow:var(--surface-shadow),var(--inset-light);min-width:0}
+#hallmark-login-preview .role-initial{font-size:16px;line-height:1.6;font-family:var(--font-heading);color:var(--signal);margin-bottom:var(--space-3)}
+#hallmark-login-preview h3{font-size:17px;line-height:1.5}
+#hallmark-login-preview .role-entry p{font-size:12px;line-height:1.75;color:var(--muted);margin:var(--space-2) var(--space-0) var(--space-4)}
+#hallmark-login-preview .role-entry button{margin-top:auto;display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:var(--space-2) var(--space-3);border:1px solid var(--rule);border-radius:var(--radius-control);background:var(--surface);color:var(--ink);font:500 12px/1.5 var(--font-sans);white-space:nowrap;cursor:inherit}
+#hallmark-login-preview .role-entry button:hover{background:var(--surface-2);border-color:var(--signal)}
+#hallmark-login-preview .role-entry button:active{transform:translateY(1px)}
+#hallmark-login-preview .role-entry button:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+#hallmark-login-preview .role-entry button:disabled{opacity:.55;cursor:not-allowed}
+#hallmark-login-preview .role-entry[data-selected="true"]{border-color:var(--signal);background:var(--signal-soft)}
+#hallmark-login-preview .role-entry button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary);border-color:var(--signal)}
+#hallmark-login-preview .theme-coral .role-initial{color:var(--ink)}
+#hallmark-login-preview .theme-coral .role-entry button{background-image:var(--login-fibre);box-shadow:inset 1px 1px 0 var(--login-lit),inset 0 -1px 0 var(--login-edge),5px 4px 8px -4px var(--login-shade);text-shadow:0 1px 0 var(--login-lit)}
+#hallmark-login-preview .theme-coral .role-entry button[aria-pressed="true"]{text-shadow:none}
+#hallmark-login-preview .role-feedback{min-height:22px;font-size:12px;line-height:1.8;color:var(--muted);margin:var(--space-5) var(--space-0) var(--space-0)}
+#hallmark-login-preview .role-footnote{font-size:11px;line-height:1.8;color:var(--muted);margin:var(--space-3) var(--space-0) var(--space-0)}
+#hallmark-login-preview .water-light{display:none;position:relative;width:100%;height:96px;opacity:.65;color:var(--rule);pointer-events:none;order:2;flex:none}
+#hallmark-login-preview .theme-refract .water-light{display:block}
+#hallmark-login-preview .theme-refract .intro-pane{background:var(--paper);flex-direction:column;justify-content:center}
+#hallmark-login-preview .theme-refract .role-pane{background:var(--surface-2)}
+#hallmark-login-preview .theme-refract .role-entry{padding:var(--space-6);border-color:var(--color-transparent)}
+#hallmark-login-preview .theme-refract .role-entry button{border-radius:999px;color:var(--signal)}
+#hallmark-login-preview .theme-refract .role-entry button[aria-pressed="true"]{color:var(--on-primary)}
+#hallmark-login-preview .theme-atelier .intro-pane{background:var(--paper)}
+#hallmark-login-preview .theme-atelier .role-pane{border-left:1px solid var(--rule)}
+#hallmark-login-preview .theme-atelier h1{font-size:46px;font-weight:400;line-height:1.4}
+#hallmark-login-preview .theme-atelier .role-entry{background-image:var(--login-fibre);box-shadow:inset 1px 1px 0 var(--login-lit),inset -1px -1px 0 var(--login-edge),3px 8px 14px -6px var(--login-shade);text-shadow:0 1px 0 var(--login-lit);border-top-color:var(--ink)}
+#hallmark-login-preview .theme-atelier .role-entry h3{font-size:19px}
+#hallmark-login-preview .theme-atelier .role-initial{padding-bottom:var(--space-2);border-bottom:1px solid var(--rule);width:100%}
+#hallmark-login-preview .theme-atelier .role-entry button{border-color:var(--ink);background:var(--color-transparent)}
+#hallmark-login-preview .theme-atelier .role-entry button[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
+:root.preview-light{color-scheme:light}
+@media(max-width:900px){#hallmark-login-preview .intro-pane,#hallmark-login-preview .role-pane{padding:var(--space-6)}#hallmark-login-preview .intro-content{padding:var(--space-4) var(--space-0)}#hallmark-login-preview h1{font-size:34px}#hallmark-login-preview .theme-atelier h1{font-size:37px}#hallmark-login-preview .role-entry{padding:var(--space-4)}#hallmark-login-preview .theme-refract .role-entry{padding:var(--space-4)}}
+@media(max-width:680px){#hallmark-login-preview .role-landing{grid-template-columns:minmax(0,1fr);min-height:0}#hallmark-login-preview .intro-pane{border-right:0;border-bottom:1px solid var(--rule);padding:var(--space-6)}#hallmark-login-preview .intro-content{padding:var(--space-0)}#hallmark-login-preview .landing-brand{margin-bottom:var(--space-5)}#hallmark-login-preview h1{font-size:32px}#hallmark-login-preview .theme-atelier h1{font-size:35px}#hallmark-login-preview .desktop-break{display:none}#hallmark-login-preview .intro-description{margin:var(--space-4) var(--space-0) var(--space-5)}#hallmark-login-preview .role-pane{padding:var(--space-6)}#hallmark-login-preview h2{font-size:24px}#hallmark-login-preview .role-entry{min-height:220px}#hallmark-login-preview .theme-atelier .role-pane{border-left:0}#hallmark-login-preview .preview-stage{min-height:1200px}}
+@media(max-width:380px){#hallmark-login-preview .role-entries{grid-template-columns:minmax(0,1fr)}#hallmark-login-preview .role-entry{min-height:190px}#hallmark-login-preview .role-pane,#hallmark-login-preview .intro-pane{padding:var(--space-5)}}
+@media(pointer:coarse){#hallmark-login-preview .role-entry button{min-height:44px}}
+@media(max-width:680px){#hallmark-login-preview .preview-stage{min-height:1300px}}
+@media(max-width:380px){#hallmark-login-preview .preview-stage{min-height:1600px}}
+@media(prefers-reduced-motion:reduce){#hallmark-login-preview button:active{transform:none}}

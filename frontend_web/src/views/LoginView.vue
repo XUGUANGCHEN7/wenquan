@@ -33,21 +33,20 @@ async function login(role: Role) {
 <template>
   <main class="login-page">
     <section class="login-story">
-      <span class="eyebrow">SHUNAN HOT SPRING · PHASE ONE</span>
-      <h1>让每一次到店，<br />都有可核验的事实。</h1>
+      <div class="login-brand"><strong>蜀南温泉</strong><span>运营工作台</span></div>
+      <h1>让每一次到店，<br />都有可核验的<br class="login-heading-break" />事实。</h1>
       <p>统一会员、票券、私汤库存、储值账本与设备任务的运营中枢。价格、余额和支付状态只由服务端决定。</p>
       <div class="story-note"><strong>模拟环境</strong><span>开发登录、微信支付与设备均为明确标注的 Mock，不代表真实商户或硬件联调成功。</span></div>
     </section>
     <section class="login-panel">
-      <span class="eyebrow">SELECT OPERATOR ROLE</span>
       <h2>选择工作台角色</h2>
       <div class="role-grid">
         <button v-for="card in cards" :key="card.role" class="role-card" :disabled="loading !== null" @click="login(card.role)">
           <span class="role-mark">{{ card.mark }}</span><strong>{{ card.title }}</strong><small>{{ card.desc }}</small>
-          <span class="role-action">{{ loading === card.role ? "正在进入…" : "进入工作台 →" }}</span>
+          <span class="role-action">{{ loading === card.role ? "正在进入…" : "进入工作台" }}</span>
         </button>
       </div>
-      <p v-if="error" class="form-error">{{ error }}</p>
+      <p v-if="error" class="form-error" role="alert">{{ error }}</p>
       <p class="login-foot">正式环境必须替换为受控的身份服务与角色授权，不保留静态开发令牌。</p>
     </section>
   </main>

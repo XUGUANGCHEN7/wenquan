@@ -1,0 +1,12 @@
+{
+  "scope": "app",
+  "mode": "redesign",
+  "depth": "polish",
+  "theme": "coral",
+  "source": "user-selected role, merchant and private verification previews",
+  "sources": ["frontend_web/src/App.vue", "frontend_web/src/style.css", "frontend_web/src/views/LoginView.vue"],
+  "preserved": ["routes", "role permissions", "handlers", "API contracts", "business descriptions", "locker status labels and colors"],
+  "introduced": ["Coral shared tokens", "warm paper surfaces", "pressed card controls", "sans-serif Chinese typography", "consistent visible focus"],
+  "images": "none on the login page; miniapp images excluded",
+  "verification": "existing tests and production build; isolated browser fixtures only"
+}

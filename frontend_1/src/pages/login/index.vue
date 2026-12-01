@@ -61,7 +61,7 @@ async function register(event) {
   try {
     const result = await request('/auth/wechat/register', {
       method: 'POST', auth: false,
-      data: { registration_token: registrationToken.value, phone_code: phoneCode, nickname: nickname.value.trim(), consent: true },
+      data: { registration_token: registrationToken.value, phone_code: phoneCode, nickname: nickname.value.trim(), consent: true, link_existing: true },
     })
     complete(result)
   } catch (reason) {
@@ -93,20 +93,20 @@ const goHome = () => uni.switchTab({ url: '/pages/home/index' })
     <view class="brand">泉</view>
     <text class="eyebrow">蜀南温泉</text>
     <text class="title">欢迎开启温泉之旅</text>
-    <text class="description">首次使用须验证手机号注册会员，已有会员登录原账户。</text>
+    <text class="description">首次使用须验证手机号；两个小程序共用一个会员号和账户。</text>
     <view class="login-card">
       <template v-if="registrationToken">
         <text class="label">昵称（选填）</text>
         <input type="nickname" :value="nickname" maxlength="80" placeholder="可选择微信昵称，或稍后填写" @input="updateNickname" @blur="updateNickname" />
-        <text class="hint">未填写时使用“会员＋手机号后四位”</text>
+        <text class="hint">未填写时使用“会员＋手机号后四位”。如你已在点餐小程序注册，授权同一手机号并同意后将关联原会员，保留原昵称、订单与余额。</text>
         <view class="consent">
           <checkbox-group @change="consent = $event.detail.value.includes('agree')">
-            <label><checkbox value="agree" :checked="consent" color="#246B61" />我已阅读并同意</label>
+            <label><checkbox value="agree" :checked="consent" color="#246B61" />我同意验证手机号并关联本人已有会员账户，已阅读</label>
           </checkbox-group>
           <text class="link" @tap="showInfo">《手机号使用说明》</text>
         </view>
-        <button v-if="consent" class="primary" open-type="getPhoneNumber" :disabled="busy" :loading="busy" @getphonenumber="register">授权手机号并注册</button>
-        <button v-else class="primary" @tap="error = '请先阅读并同意手机号使用说明'">授权手机号并注册</button>
+        <button v-if="consent" class="primary" open-type="getPhoneNumber" :disabled="busy" :loading="busy" @getphonenumber="register">授权手机号并登录 / 注册</button>
+        <button v-else class="primary" @tap="error = '请先阅读并同意手机号使用说明'">授权手机号并登录 / 注册</button>
         <button class="secondary" :disabled="busy" @tap="login">重新微信登录</button>
       </template>
       <template v-else>

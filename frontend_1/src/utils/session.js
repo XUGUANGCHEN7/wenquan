@@ -35,7 +35,7 @@ export function saveSession(result) {
   uni.setStorageSync('member_token', result.access_token)
   uni.setStorageSync('member_expires_at', Date.now() + result.expires_in * 1000)
   uni.setStorageSync('member_profile', {
-    member_id: result.member_id, nickname: result.nickname, phone_masked: result.phone_masked,
+    member_id: result.member_id, member_no: result.member_no, nickname: result.nickname, phone_masked: result.phone_masked,
   })
   uni.setStorageSync('dev_preview', devPreview)
   redirecting = false

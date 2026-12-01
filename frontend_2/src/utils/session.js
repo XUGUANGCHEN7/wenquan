@@ -15,7 +15,7 @@ export function clearSession() {
   uni.removeStorageSync(TOKEN_KEY)
 }
 const memberPages = new Set(["/pages/mine/index", "/pages/member-orders/index", "/pages/member-orders/detail", "/pages/wallet/index", "/pages/wallet/transactions", "/pages/member-service/index", "/pages/account-info/index"])
-function safeMemberTarget(target) {
+export function safeMemberTarget(target) {
   return typeof target === "string" && target.length <= 1600 && memberPages.has(target.split("?")[0]) ? target : "/pages/mine/index"
 }
 export function redirectToLogin(target = "/pages/mine/index") {

@@ -6,9 +6,9 @@ import PageHeader from "../components/PageHeader.vue"
 import DataState from "../components/DataState.vue"
 
 interface Entry { id: string; entry_type: string; reference: string; principal_delta: number; gift_delta: number; principal_after: number; gift_after: number; original_entry_id: string | null; created_at: string }
-interface Wallet { member_id: string; nickname?: string; phone_masked?: string; principal_cents: number; gift_cents: number; available_cents: number; entries: Entry[] }
+interface Wallet { member_id: string; member_no: string; nickname?: string; phone_masked?: string; principal_cents: number; gift_cents: number; available_cents: number; entries: Entry[] }
 
-const mode = ref<"phone" | "id">("phone")
+const mode = ref<"phone" | "number" | "id">("number")
 const query = ref("")
 const wallet = ref<Wallet | null>(null)
 const loading = ref(false)
@@ -25,6 +25,7 @@ async function load() {
   try {
     wallet.value = mode.value === "phone"
       ? await api.get<Wallet>(`/operations/wallet-by-phone?phone=${encodeURIComponent(value)}`)
+      : mode.value === "number" ? await api.get<Wallet>(`/operations/wallet-by-member-no?member_no=${encodeURIComponent(value)}`)
       : await api.get<Wallet>(`/operations/wallet/${encodeURIComponent(value)}`)
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : "账本读取失败"
@@ -48,19 +49,19 @@ async function requestRefund() {
 </script>
 
 <template>
-  <PageHeader eyebrow="MEMBER LEDGER" title="会员账本" description="可按手机号查询会员本金、赠送金和追加式流水；人工退款按订单号登记金额与原因。" />
+  <PageHeader eyebrow="MEMBER LEDGER" title="会员账本" description="可按会员号或手机号查询会员本金、赠送金和追加式流水；人工退款按订单号登记金额与原因。" />
   <section class="panel filter-panel">
     <label>查询方式
-      <select v-model="mode"><option value="phone">手机号</option><option value="id">会员 ID</option></select>
+      <select v-model="mode"><option value="number">会员号</option><option value="phone">手机号</option><option value="id">内部会员 ID</option></select>
     </label>
-    <label>{{ mode === "phone" ? "会员手机号" : "会员 ID" }}
-      <input v-model="query" :placeholder="mode === 'phone' ? '例如 13800000000' : 'member id'" @keyup.enter="load" />
+    <label>{{ mode === "phone" ? "会员手机号" : mode === "number" ? "会员号" : "内部会员 ID" }}
+      <input v-model="query" :placeholder="mode === 'phone' ? '例如 13800000000' : mode === 'number' ? '例如 10000001' : 'member id'" @keyup.enter="load" />
     </label>
     <button class="button primary compact" @click="load">查询账本</button>
   </section>
-  <DataState :loading="loading" :error="error" :empty="!wallet" empty-text="输入手机号查询会员账本" @retry="load">
+  <DataState :loading="loading" :error="error" :empty="!wallet" empty-text="输入会员号或手机号查询会员账本" @retry="load">
     <section v-if="wallet" class="metric-grid compact-metrics">
-      <article class="metric-card"><span>会员</span><strong class="text-value">{{ wallet.nickname ?? wallet.member_id }}</strong><small>{{ wallet.phone_masked ?? wallet.member_id }}</small></article>
+      <article class="metric-card"><span>会员号 {{ wallet.member_no }}</span><strong class="text-value">{{ wallet.nickname ?? wallet.member_no }}</strong><small>{{ wallet.phone_masked }}</small></article>
       <article class="metric-card"><span>本金余额</span><strong>{{ formatMoney(wallet.principal_cents) }}</strong><small>消费优先扣减</small></article>
       <article class="metric-card"><span>赠送余额</span><strong>{{ formatMoney(wallet.gift_cents) }}</strong><small>本金不足后扣减</small></article>
       <article class="metric-card"><span>合计可用</span><strong>{{ formatMoney(wallet.available_cents) }}</strong><small>本金 + 赠送</small></article>

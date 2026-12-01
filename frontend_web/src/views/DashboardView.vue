@@ -58,7 +58,7 @@ onMounted(load)
           <li><span>03</span><div><strong>设备结果未知时停止重试</strong><p>核实实体卡真实权限后再补偿，不自动释放柜位。</p></div></li>
         </ol>
       </section>
-      <section class="panel"><div class="panel-head"><h2>异常分类</h2><RouterLink class="link-button" :to="canViewExceptions ? '/exceptions' : '/dining'">进入处理 →</RouterLink></div>
+      <section class="panel"><div class="panel-head"><h2>异常分类</h2><RouterLink class="link-button" :to="canViewExceptions ? '/exceptions' : '/dining'">进入处理</RouterLink></div>
         <div v-if="canViewExceptions && exceptions" class="exception-summary">
           <RouterLink to="/exceptions"><span>待处理退款</span><strong>{{ exceptions.refunds.length }}</strong></RouterLink>
           <RouterLink to="/exceptions"><span>发卡结果未知</span><strong>{{ exceptions.device_unknown.length }}</strong></RouterLink>
@@ -67,7 +67,7 @@ onMounted(load)
         </div>
         <p v-else class="muted">商家账号请从“商家出餐”进入已付款且可送达订单队列。</p>
       </section>
-      <section v-if="canViewRooms" class="panel wide"><div class="panel-head"><h2>私汤房即时状态</h2><RouterLink class="link-button" to="/rooms">房态工作台 →</RouterLink></div>
+      <section v-if="canViewRooms" class="panel wide"><div class="panel-head"><h2>私汤房即时状态</h2><RouterLink class="link-button" to="/rooms">房态工作台</RouterLink></div>
         <div class="room-strip"><div v-for="room in rooms" :key="room.id" class="room-chip" :data-status="room.status"><strong>{{ room.number }}</strong><span>{{ statusText(room.status) }}</span></div></div>
       </section>
     </div>

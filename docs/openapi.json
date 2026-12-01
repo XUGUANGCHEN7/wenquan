@@ -341,15 +341,31 @@
         ],
         "summary": "Login",
         "operationId": "login_api_v1_auth_wechat_login_post",
+        "parameters": [
+          {
+            "name": "client",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "ticket",
+                "dining"
+              ],
+              "type": "string",
+              "default": "ticket",
+              "title": "Client"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/LoginRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -380,15 +396,31 @@
         ],
         "summary": "Register",
         "operationId": "register_api_v1_auth_wechat_register_post",
+        "parameters": [
+          {
+            "name": "client",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "ticket",
+                "dining"
+              ],
+              "type": "string",
+              "default": "ticket",
+              "title": "Client"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RegisterRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -1784,6 +1816,51 @@
             "schema": {
               "type": "string",
               "title": "Phone"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/wallet-by-member-no": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Wallet By Member No",
+        "operationId": "wallet_by_member_no_api_v1_operations_wallet_by_member_no_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "member_no",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Member No"
             }
           }
         ],
@@ -5057,6 +5134,11 @@
             "type": "boolean",
             "const": true,
             "title": "Consent"
+          },
+          "link_existing": {
+            "type": "boolean",
+            "title": "Link Existing",
+            "default": false
           }
         },
         "additionalProperties": false,

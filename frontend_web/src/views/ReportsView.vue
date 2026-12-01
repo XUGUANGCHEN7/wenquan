@@ -65,5 +65,6 @@ onMounted(load)
 </template>
 
 <style scoped>
-.income-total { border-color: #bcd8cd; background: #edf7f2; }
+.income-total { border-color: var(--ink); background: var(--surface-2); }
+.income-total strong { color: var(--accent); }
 </style>

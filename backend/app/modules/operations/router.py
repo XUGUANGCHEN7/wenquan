@@ -85,13 +85,28 @@ def wallet_by_phone(phone: str, auth: FinanceAuth, session: Session = Depends(ge
     member = session.scalar(select(Member).where(Member.phone == normalized))
     if member is None:
         raise ApiError(404, "MEMBER_NOT_FOUND", "未找到该手机号对应的会员")
+    return member_wallet(session, member)
+
+
+@router.get("/operations/wallet-by-member-no")
+def wallet_by_member_no(member_no: str, auth: FinanceAuth, session: Session = Depends(get_db)):
+    if not re.fullmatch(r"[1-9]\d{7}", member_no):
+        raise ApiError(422, "MEMBER_NO_INVALID", "请输入8位数字会员号")
+    member = session.scalar(select(Member).where(Member.member_no == int(member_no)))
+    if member is None:
+        raise ApiError(404, "MEMBER_NOT_FOUND", "未找到该会员号对应的会员")
+    return member_wallet(session, member)
+
+
+def member_wallet(session, member):
     account = session.get(MemberAccount, member.id)
     if account is None:
         raise ApiError(404, "WALLET_NOT_FOUND", "会员钱包不存在")
     entries = session.scalars(select(LedgerEntry).where(LedgerEntry.member_id == member.id)
                               .order_by(LedgerEntry.created_at.desc()).limit(200)).all()
-    local = normalized[3:] if normalized.startswith("+86") else normalized
-    return {"member_id": member.id, "nickname": member.nickname,
+    phone = member.phone or ""
+    local = phone[3:] if phone.startswith("+86") else phone
+    return {"member_id": member.id, "member_no": str(member.member_no), "nickname": member.nickname,
             "phone_masked": local[:3] + "****" + local[-4:] if len(local) >= 7 else "",
             "principal_cents": account.principal_cents, "gift_cents": account.gift_cents,
             "available_cents": account.principal_cents + account.gift_cents,
@@ -104,18 +119,10 @@ def wallet_by_phone(phone: str, auth: FinanceAuth, session: Session = Depends(ge
 
 @router.get("/operations/wallet/{member_id}")
 def wallet_detail(member_id: str, auth: FinanceAuth, session: Session = Depends(get_db)):
-    account = session.get(MemberAccount, member_id)
-    if account is None:
-        raise ApiError(404, "WALLET_NOT_FOUND", "Member wallet not found")
-    entries = session.scalars(select(LedgerEntry).where(LedgerEntry.member_id == member_id)
-                              .order_by(LedgerEntry.created_at.desc()).limit(200)).all()
-    return {"member_id": member_id, "principal_cents": account.principal_cents,
-            "gift_cents": account.gift_cents, "available_cents": account.principal_cents + account.gift_cents,
-            "entries": [{"id": item.id, "entry_type": item.entry_type, "reference": item.reference,
-                         "principal_delta": item.principal_delta, "gift_delta": item.gift_delta,
-                         "principal_after": item.principal_after, "gift_after": item.gift_after,
-                         "original_entry_id": item.original_entry_id, "created_at": item.created_at}
-                        for item in entries]}
+    member = session.get(Member, member_id)
+    if member is None:
+        raise ApiError(404, "MEMBER_NOT_FOUND", "会员不存在")
+    return member_wallet(session, member)
 
 
 @router.get("/operations/reports/daily")

@@ -108,7 +108,7 @@ async function loadPurchases(page = purchasePage.value) {
   <PageHeader eyebrow="PRIVATE ONSEN VERIFICATION" title="私汤核验与房态" description="扫描购票订单二维码或输入订单编号完成私汤核验；未支付、已使用或冲突订单不会被强行分房。" />
   <DataState :loading="loading" :error="error" :empty="false" @retry="load">
     <section class="panel private-verification-panel" aria-label="私汤订单核验">
-      <div class="panel-head"><h2>私汤订单核验</h2><span>查询订单 · 核对信息 · 绑定房间</span></div>
+      <div class="panel-head"><h2>私汤订单核验</h2><span>查询订单后核对信息并绑定房间</span></div>
       <form class="private-order-lookup" @submit.prevent="verification.lookup">
         <label>私汤订单二维码 / 订单号 / 票券号
           <input v-model="verifyCode" :disabled="verifyBusy || verification.state.lookupBusy" autocomplete="off" placeholder="聚焦后用扫码枪扫描，回车查询订单" />
@@ -128,7 +128,7 @@ async function loadPurchases(page = purchasePage.value) {
               <div><dt>所属会员</dt><dd>{{ verification.state.order.member?.nickname ?? '—' }}</dd></div>
               <div><dt>预留电话</dt><dd>{{ verification.state.order.private_booking?.contact_phone || '未预留' }}</dd></div>
               <template v-if="verification.state.order.private_booking">
-                <div class="field-wide"><dt>预约时间</dt><dd>{{ formatDateTime(verification.state.order.private_booking.start_at) }} — {{ formatDateTime(verification.state.order.private_booking.end_at) }}</dd></div>
+                <div class="field-wide"><dt>预约时间</dt><dd>{{ formatDateTime(verification.state.order.private_booking.start_at) }} 至 {{ formatDateTime(verification.state.order.private_booking.end_at) }}</dd></div>
               </template>
             </dl>
             <details v-if="verification.state.order.private_booking" :key="verification.state.order.order_no" class="private-ticket-details">
@@ -157,7 +157,7 @@ async function loadPurchases(page = purchasePage.value) {
               </label>
               <p v-if="verification.state.roomError" class="form-error">{{ verification.state.roomError }}</p>
               <p v-else-if="!verification.timeError.value && !verification.state.roomsBusy && !verification.state.rooms.length" class="form-error">当前没有可绑定的房间，请刷新或联系负责人处理。</p>
-              <p v-if="verification.state.assignment" class="hint">本次使用：{{ formatUseTime(verification.state.assignment.actual_start) }} — {{ formatUseTime(verification.state.assignment.actual_end_at) }}。</p>
+              <p v-if="verification.state.assignment" class="hint">本次使用：{{ formatUseTime(verification.state.assignment.actual_start) }} 至 {{ formatUseTime(verification.state.assignment.actual_end_at) }}。</p>
             </div>
             <p v-else class="hint">此订单当前不可核销分房；请先确认支付、票券使用状态及退款状态。</p>
           </section>
@@ -203,7 +203,7 @@ async function loadPurchases(page = purchasePage.value) {
       <p class="hint">仅显示未核验预约，按预约开始时间从早到晚排序。</p>
       <DataState :loading="purchaseBusy" :error="purchaseError" :empty="!purchases.length" empty-text="暂无已购私汤预约信息" @retry="loadPurchases()">
         <div class="table-wrap"><table><thead><tr><th>用户名</th><th>预约时间</th><th>电话</th></tr></thead><tbody>
-          <tr v-for="(item, index) in purchases" :key="index"><td>{{ item.username || '未设置用户名' }}</td><td>{{ formatDateTime(item.start_at) }} — {{ formatDateTime(item.end_at) }}</td><td>{{ item.contact_phone || '未预留' }}</td></tr>
+          <tr v-for="(item, index) in purchases" :key="index"><td>{{ item.username || '未设置用户名' }}</td><td>{{ formatDateTime(item.start_at) }} 至 {{ formatDateTime(item.end_at) }}</td><td>{{ item.contact_phone || '未预留' }}</td></tr>
         </tbody></table></div>
       </DataState>
       <div v-if="purchasesTotal > purchasePageSize" class="purchase-pagination"><button type="button" class="button secondary compact" :disabled="purchaseBusy || purchasePage <= 1" @click="loadPurchases(purchasePage - 1)">上一页</button><span>第 {{ purchasePage }} / {{ Math.ceil(purchasesTotal / purchasePageSize) }} 页</span><button type="button" class="button secondary compact" :disabled="purchaseBusy || purchasePage * purchasePageSize >= purchasesTotal" @click="loadPurchases(purchasePage + 1)">下一页</button></div>
@@ -212,47 +212,47 @@ async function loadPurchases(page = purchasePage.value) {
 </template>
 
 <style scoped>
-.private-verification-panel, .room-maintenance-panel, .private-purchases-panel { margin: 0 34px 22px; min-width: 0; }
+.private-verification-panel, .room-maintenance-panel, .private-purchases-panel { margin: 0 var(--space-9) var(--space-6); min-width: 0; }
 .private-verification-panel > .panel-head { flex-wrap: wrap; }
-.maintenance-actions, .purchase-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.purchase-pagination { justify-content: flex-end; margin-top: 16px; color: var(--muted); font-size: 13px; }
-.private-order-lookup { display: flex; align-items: end; gap: 14px; }
-.private-order-lookup label { flex: 1; min-width: 0; display: grid; gap: 7px; color: #55645e; font-size: 12px; }
+.maintenance-actions, .purchase-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.purchase-pagination { justify-content: flex-end; margin-top: var(--space-4); color: var(--muted); font-size: 13px; }
+.private-order-lookup { display: flex; align-items: end; gap: var(--space-4); }
+.private-order-lookup label { flex: 1; min-width: 0; display: grid; gap: var(--space-2); color: var(--muted); font-size: 12px; }
 .lookup-order-button { flex-shrink: 0; }
-.verification-message { margin: 16px 0 0; }
-.private-order-columns { margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 28px; }
+.verification-message { margin: var(--space-4) 0 0; }
+.private-order-columns { margin-top: var(--space-6); padding-top: var(--space-6); border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--space-7); }
 .private-order-summary, .private-room-selection { min-width: 0; }
 .private-order-columns h3 { margin: 0; color: var(--green-dark); font-size: 15px; font-weight: 600; }
-.private-order-heading { display: flex; gap: 14px; align-items: center; justify-content: space-between; }
-.private-order-number { display: block; margin-top: 12px; font: 600 14px/1.6 Consolas, monospace; overflow-wrap: anywhere; }
-.private-order-fields { margin: 20px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
-.private-order-fields dt { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.private-order-heading { display: flex; gap: var(--space-4); align-items: center; justify-content: space-between; }
+.private-order-number { display: block; margin-top: var(--space-3); font: 600 14px/1.6 var(--font-figures); overflow-wrap: anywhere; }
+.private-order-fields { margin: var(--space-5) 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5) var(--space-4); }
+.private-order-fields dt { color: var(--muted); font-size: 12px; margin-bottom: var(--space-2); }
 .private-order-fields dd { margin: 0; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
 .private-order-fields .private-order-amount { color: var(--green-dark); font-weight: 650; }
 .field-wide { grid-column: 1 / -1; }
 .private-ticket-details { color: var(--muted); font-size: 12px; }
 .private-ticket-details summary { cursor: pointer; }
-.private-ticket-details p { margin: 10px 0 0; }
-.order-eligibility-note { margin: 16px 0 0; }
-.private-room-selection { padding-left: 24px; border-left: 1px solid var(--line); }
-.private-room-selection > h3 { margin-bottom: 18px; }
+.private-ticket-details p { margin: var(--space-3) 0 0; }
+.order-eligibility-note { margin: var(--space-4) 0 0; }
+.private-room-selection { padding-left: var(--space-6); border-left: 1px solid var(--line); }
+.private-room-selection > h3 { margin-bottom: var(--space-5); }
 .private-room-selection .form-row > label { min-width: 0; }
 .private-room-selection input { min-width: 0; }
 .private-room-selection .hint, .private-room-selection .form-error { margin: 0; }
-.private-room-selection-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; color: var(--green-dark); font-size: 13px; }
-.private-verification-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
-.private-verification-footer label { color: #55645e; font-size: 12px; line-height: 1.6; }
+.private-room-selection-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); color: var(--green-dark); font-size: 13px; }
+.private-verification-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px solid var(--line); }
+.private-verification-footer label { color: var(--muted); font-size: 12px; line-height: 1.6; }
 .private-verification-footer input { flex-shrink: 0; }
-.private-order-empty { margin: 18px 0 0; }
-.private-verification-success { margin-top: 22px; padding: 24px; border-radius: 12px; color: var(--green-dark); background: #edf7f2; }
-.private-verification-success > strong { display: block; margin: 12px 0; font-size: 32px; }
+.private-order-empty { margin: var(--space-5) 0 0; }
+.private-verification-success { margin-top: var(--space-6); padding: var(--space-6); border-radius: 12px; color: var(--green-dark); background: var(--success-soft); }
+.private-verification-success > strong { display: block; margin: var(--space-3) 0; font-size: 32px; }
 .private-verification-success p { font-size: 14px; line-height: 1.6; }
 @media (max-width: 1100px) {
-  .private-order-columns { grid-template-columns: minmax(0, 1fr); gap: 22px; }
-  .private-room-selection { padding: 22px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+  .private-order-columns { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+  .private-room-selection { padding: var(--space-6) 0 0; border-left: 0; border-top: 1px solid var(--line); }
 }
 @media (max-width: 700px) {
-  .private-verification-panel, .room-maintenance-panel, .private-purchases-panel { margin-inline: 18px; }
+  .private-verification-panel, .room-maintenance-panel, .private-purchases-panel { margin-inline: var(--space-5); }
   .private-order-lookup { flex-wrap: wrap; }
   .private-order-lookup label { flex-basis: 100%; }
   .private-verification-footer > button { width: 100%; }

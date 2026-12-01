@@ -27,6 +27,10 @@ async function loadProfile() {
 }
 function uniIdentity() { uni.navigateTo({ url: "/pages/member-service/index?section=identity" }) }
 function phoneInfo() { uni.navigateTo({ url: "/pages/account-info/index" }) }
+function copyMemberNo() {
+  if (!getToken() || !profile.value?.member_no) return
+  uni.setClipboardData({ data: String(profile.value.member_no) })
+}
 async function logout() {
   if (loggingOut.value) return
   loggingOut.value = true
@@ -48,6 +52,7 @@ async function logout() {
       <text v-if="loading" class="service-copy">正在加载会员资料…</text>
       <view v-else-if="error"><text class="service-error">{{ error }}</text><button @tap="loadProfile">重新加载</button></view>
       <template v-else-if="section === 'profile'">
+        <view class="info-row"><text>会员ID</text><view class="member-number-value"><text>{{ profile?.member_no || '暂未获取' }}</text><button v-if="profile?.member_no" class="copy-number" @tap="copyMemberNo">复制</button></view></view>
         <view class="info-row"><text>昵称</text><text>{{ profile?.nickname || '未设置' }}</text></view>
         <view class="info-row"><text>手机号</text><text>{{ profile?.phone_masked || '未提供' }}</text></view>
         <view class="info-row"><text>会员身份</text><text>会员</text></view>
@@ -91,6 +96,8 @@ async function logout() {
 .service-copy { display: block; margin: 22rpx 0; font-size: 26rpx; line-height: 1.9; color: #687a70; }
 .info-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 24rpx; padding: 24rpx 0; border-bottom: 1rpx solid #eee9df; font-size: 26rpx; }
 .info-row > text:last-child { max-width: 70%; text-align: right; overflow-wrap: anywhere; }
+.member-number-value { display:flex;align-items:center;gap:18rpx;max-width:70%; }
+.copy-number { margin:0;padding:0 14rpx;font-size:24rpx;line-height:1.8;color:#246b61;background:#edf4ee;border-radius:8rpx; }
 .light-button,.logout-button { margin-top: 26rpx; border-radius: 18rpx; font-size: 26rpx; }
 .light-button { color: #246b61; background: #edf4ee; }
 .logout-button { color: #a34a34; background: #fff5ef; }

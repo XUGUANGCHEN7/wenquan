@@ -30,6 +30,7 @@
         "navigationBarTitleText": "订单"
       }
     },
+    { "path": "pages/login/index", "style": { "navigationBarTitleText": "会员登录" } },
     {
       "path": "pages/mine/index",
       "style": {

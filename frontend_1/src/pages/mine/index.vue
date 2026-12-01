@@ -55,6 +55,10 @@ async function loadProfile() {
 function goLogin(target = "/pages/mine/index") {
   uni.navigateTo({ url: "/pages/login/index?returnTo=" + encodeURIComponent(target) })
 }
+function copyMemberNo() {
+  if (!loggedIn.value || !profile.value?.member_no) return
+  uni.setClipboardData({ data: String(profile.value.member_no) })
+}
 function goOrders(filter = "ALL") {
   uni.setStorageSync("member_order_filter", filter)
   if (!getToken()) { goLogin("/pages/orders/index"); return }
@@ -92,6 +96,7 @@ async function devLogin() {
         <image class="member-avatar" :src="profile?.avatar_url || '/static/mine/default-avatar.png'" mode="aspectFill" />
         <view class="member-profile-copy">
           <view class="member-name-row"><text class="member-name">{{ loggedIn ? loading ? '正在读取会员信息…' : profile?.nickname || '会员' : '欢迎来到蜀南温泉' }}</text><text v-if="loggedIn" class="member-badge">会员</text></view>
+          <view v-if="loggedIn && profile?.member_no" class="member-number" @tap.stop="copyMemberNo"><text>会员号：{{ profile.member_no }}</text><text>复制</text></view>
           <text class="member-welcome">{{ loggedIn ? '欢迎回来，畅享蜀南温泉服务' : '登录后享受会员服务' }}</text>
         </view>
         <text class="profile-arrow">›</text>

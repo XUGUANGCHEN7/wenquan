@@ -65,7 +65,7 @@ function logout() {
 <template>
   <div v-if="showShell" class="app-shell">
     <aside class="sidebar">
-      <div class="brand"><span>SHUNAN</span><strong>蜀南温泉</strong><small>运营工作台 · 一期</small></div>
+      <div class="brand"><strong>蜀南温泉</strong><small>运营工作台 / 一期</small></div>
       <nav>
         <template v-for="group in navigation" :key="group.label">
           <p class="nav-group">{{ group.label }}</p>
@@ -74,11 +74,11 @@ function logout() {
           </RouterLink>
         </template>
       </nav>
-      <div class="sidebar-foot"><span class="mode-dot" />开发环境 · Mock 支付与设备</div>
+      <div class="sidebar-foot">开发环境<br />Mock 支付与设备</div>
     </aside>
     <main class="main-panel">
       <header class="topbar">
-        <div><span class="breadcrumb">SHUNAN HOT SPRING / OPERATIONS</span></div>
+        <div><span class="breadcrumb">蜀南温泉 / 运营工作台</span></div>
         <div class="operator"><span>{{ roleNames[auth.role!] }}</span><button class="link-button" @click="logout">退出</button></div>
       </header>
       <RouterView />

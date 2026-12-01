@@ -34,6 +34,22 @@ function env() {
   const api={request:async(path)=>{calls.push(path); if(path==='/members/me')return{nickname:'真实昵称',phone_masked:'138****1234'}; if(path==='/wallet/balance')return{available_cents:7400}; return{}},showError(){}}
   return { storage,moves,calls,session,api,setToken:v=>{token=v} }
 }
+
+test('member number is copied from the server profile only', async()=>{
+  const e=env(); e.api.request=async path=>path==='/members/me'?{member_no:'10000001',nickname:'会员'}:{available_cents:0}
+  let copied='';uni.setClipboardData=options=>{copied=options.data}
+  const p=mount('mine',e.api,e.session);await p.show();p.state.copyMemberNo()
+  assert.equal(copied,'10000001')
+  e.setToken('');await p.show();copied='';p.state.copyMemberNo();assert.equal(copied,'')
+})
+
+test('personal information loads and copies the public member number',async()=>{
+  const e=env();e.api.request=async()=>({member_no:'10000001',nickname:'会员'})
+  let copied='';uni.setClipboardData=options=>{copied=options.data}
+  const p=mount('member-service',e.api,e.session);await p.load({section:'profile'})
+  assert.equal(p.state.profile.value.member_no,'10000001');p.state.copyMemberNo();assert.equal(copied,'10000001')
+  e.setToken('');copied='';p.state.copyMemberNo();assert.equal(copied,'')
+})
 test('member center uses real profile and wallet; guest requests no protected data and hides balance',async()=>{
   const e=env(),p=mount('mine',e.api,e.session); await p.show()
   assert.equal(p.state.profile.value.nickname,'真实昵称'); assert.equal(p.state.balance.value,'74.00')

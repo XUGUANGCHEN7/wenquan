@@ -1,5 +1,5 @@
 import config from "../config.js"
-import { clearSession, getToken, saveSession } from "./session.js"
+import { clearSession, getToken, saveSession, safeMemberTarget } from "./session.js"
 
 export function request(path, { method = "GET", data, auth = true } = {}) {
   const token = auth ? getToken() : ""
@@ -34,7 +34,13 @@ export function request(path, { method = "GET", data, auth = true } = {}) {
 }
 
 export async function loginMember() {
-  if (!config.development) throw new Error("正式会员身份核验适配器尚未配置")
+  if (!config.development) {
+    const target = uni.getStorageSync('dining_member_return') || '/pages/mine/index'
+    uni.navigateTo({ url: '/pages/login/index?returnTo=' + encodeURIComponent(safeMemberTarget(target)) })
+    const error = new Error('请完成微信登录和手机号授权')
+    error.code = 'AUTH_REQUIRED'
+    throw error
+  }
   const result = await request("/auth/dev", { method: "POST", data: { role: "member" }, auth: false })
   saveSession(result)
   return result
@@ -53,5 +59,6 @@ export async function payOrder(orderNo, method) {
 }
 
 export function showError(error) {
+  if (error.code === 'AUTH_REQUIRED') return
   uni.showToast({ title: (error.message || "操作失败").slice(0, 40), icon: "none", duration: 3000 })
 }

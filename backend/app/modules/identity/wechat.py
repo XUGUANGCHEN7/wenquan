@@ -4,6 +4,7 @@ import re
 import threading
 import time
 from functools import lru_cache
+from typing import Literal
 from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -89,8 +90,10 @@ def _client(appid: str, secret: str) -> WechatClient:
     return WechatClient(appid, secret)
 
 
-def get_wechat_client() -> WechatClient:
+def get_wechat_client(client: Literal['ticket', 'dining'] = 'ticket') -> WechatClient:
     settings = get_settings()
-    if not settings.wechat_ticket_appid or not settings.wechat_ticket_appsecret:
+    appid = settings.wechat_dining_appid if client == 'dining' else settings.wechat_ticket_appid
+    secret = settings.wechat_dining_appsecret if client == 'dining' else settings.wechat_ticket_appsecret
+    if not appid or not secret or not secret.get_secret_value():
         raise ApiError(503, 'WECHAT_NOT_CONFIGURED', '商家尚未配置微信登录，请联系商家')
-    return _client(settings.wechat_ticket_appid, settings.wechat_ticket_appsecret.get_secret_value())
+    return _client(appid, secret.get_secret_value())

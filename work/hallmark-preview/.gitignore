@@ -1,0 +1,8 @@
+node_modules/
+**/.hallmark/
+lint-*.json
+interaction-results.json
+catalog.json
+private.json
+dashboard.json
+coral-rollout/

@@ -2,12 +2,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.catalog.models import BusinessConfig, RechargeActivity
-from app.modules.identity.models import Member
+from app.modules.identity.models import Member, MemberNumberSequence
 from app.modules.identity.service import IdentityService
 from app.modules.wallet.models import MemberAccount
 
 
 def seed_development_data(session: Session) -> None:
+    if session.get(MemberNumberSequence, 1) is None and session.scalar(select(Member.id).limit(1)) is None:
+        session.add(MemberNumberSequence(id=1, last_number=10000000))
+        session.flush()
     member = session.get(Member, "member-demo")
     if member is None:
         member = Member(id="member-demo", nickname="温泉旅人")

@@ -115,6 +115,7 @@ test("dining uni-app is independent and room-code based", () => {
     "pages/merchant/index",
     "pages/checkout/index",
     "pages/orders/index",
+    "pages/login/index",
     "pages/mine/index",
     "pages/member-orders/index", "pages/member-orders/detail",
     "pages/wallet/index", "pages/wallet/transactions",

@@ -5,7 +5,7 @@ from app.modules.access.models import Card, CardBinding, Deposit, DepositGroup, 
 from app.modules.catalog.models import BusinessConfig, RechargeActivity, RechargeActivityWindow, TicketPriceRule
 from app.modules.devices.models import DeviceTask
 from app.modules.dining.models import DiningPickupNumber, FoodOrder, FoodOrderItem, MenuItem, Merchant, RoomQrCode
-from app.modules.identity.models import Identity, Member, MemberSession
+from app.modules.identity.models import Identity, Member, MemberNumberSequence, MemberSession
 from app.modules.payments.models import AuditEvent, Order, Payment, Refund
 from app.modules.rooms.models import PrivateBooking, Room, RoomBlock, RoomExtension, RoomUse
 from app.modules.tickets.models import Admission, Ticket, TicketBatch

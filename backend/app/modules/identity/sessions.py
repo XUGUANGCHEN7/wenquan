@@ -52,5 +52,5 @@ def profile(member: Member) -> dict:
     phone = member.phone or ''
     local = phone[3:] if phone.startswith('+86') else phone
     masked = local[:3] + '****' + local[-4:] if len(local) >= 7 else ''
-    return {'member_id': member.id, 'nickname': member.nickname,
+    return {'member_id': member.id, 'member_no': str(member.member_no), 'nickname': member.nickname,
             'phone_masked': masked, 'phone_verified': member.phone_verified_at is not None}

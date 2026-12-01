@@ -1,0 +1,71 @@
+<div class="venue-app theme-@@THEME@@" data-theme="@@THEME@@" aria-label="@@NAME@@ 风格预览">
+  <aside class="venue-sidebar">
+    <div class="venue-brand"><strong>蜀南温泉</strong><span>运营工作台</span></div>
+    <p class="nav-label">前台核验</p><span class="nav-muted">运营总览</span><span class="nav-muted">票券核验</span>
+    <button type="button" data-view="rooms" class="nav-button">私汤核验</button>
+    <p class="nav-label">商家管理</p><button type="button" data-view="merchants" class="nav-button is-current" aria-pressed="true">商家商品</button><span class="nav-muted">接单出餐</span>
+    <p class="nav-label">财务管理</p><span class="nav-muted">会员账本</span><span class="nav-muted">财务汇总</span>
+    <p class="nav-label">运营辅助</p><span class="nav-muted">手牌柜位</span><span class="nav-muted">异常看板</span>
+    <div class="preview-disclosure">风格预览<br />不写入业务数据</div>
+  </aside>
+  <div class="venue-main">
+    <div class="venue-top"><span>@@NAME@@</span><span>管理员</span></div>
+    <main class="venue-workspace">
+      <div class="view-merchants">
+        <header class="page-heading"><div><h1>商家商品</h1><p>维护商家档案、商品与点餐展示顺序。</p></div></header>
+        <div class="merchant-layout">
+          <section class="surface merchant-region" aria-label="商家档案">
+            <div class="region-heading"><h2>商家档案</h2><button type="button" class="quiet-button new-merchant">新增商家</button></div>
+            <div class="merchant-list">@@MERCHANTS@@</div>
+            <form class="merchant-form" data-endpoint="">
+              <label>商家名称<input class="merchant-name" name="merchant-name" autocomplete="off" value="@@MERCHANT_NAME@@" required /></label>
+              <label>店铺副标题<input class="merchant-description" name="merchant-description" autocomplete="off" value="@@MERCHANT_DESCRIPTION@@" maxlength="100" /></label>
+              <div class="store-photo"><img class="merchant-photo" src="@@MERCHANT_IMAGE@@" width="80" height="80" alt="店铺图" /><div><label class="upload-control">上传店铺图<input type="file" class="merchant-upload" accept="image/jpeg,image/png" /></label><small>jpg / png，单张不超过 2MB</small></div></div>
+              <label class="check-label"><input type="checkbox" class="merchant-active" name="merchant-active" checked />营业中，点餐端可见</label>
+              <div class="action-row"><button type="submit" class="quiet-button">保存商家</button><button type="button" class="text-button delete-merchant">删除商家</button></div>
+            </form>
+          </section>
+          <section class="surface product-region" aria-label="商品档案">
+            <div class="region-heading"><div><h2>商品档案</h2><p class="current-merchant">@@MERCHANT_NAME@@</p></div><button type="button" class="quiet-button new-product">新增商品</button></div>
+            <div class="product-list">@@PRODUCTS@@</div>
+            <p class="help-text">上移或下移调整商品展示顺序。</p>
+            <form class="product-form" data-endpoint="">
+              <h3 class="editor-heading">编辑商品</h3>
+              <label>商品名称<input class="product-name" name="product-name" autocomplete="off" value="@@PRODUCT_NAME@@" required /></label>
+              <div class="field-row"><label>分类<input class="product-category" name="product-category" autocomplete="off" value="@@PRODUCT_CATEGORY@@" /></label><label>价格（元）<input class="product-price" name="product-price" inputmode="decimal" value="@@PRODUCT_PRICE@@" required /></label></div>
+              <div class="field-row"><label>库存<input class="product-stock" name="product-stock" type="number" min="0" step="1" value="0" disabled /></label><label class="check-label"><input class="unlimited-stock" name="unlimited-stock" type="checkbox" checked />不限库存</label></div>
+              <label>图片地址<input class="product-image-url" name="product-image-url" autocomplete="off" value="@@PRODUCT_IMAGE_URL@@" /></label>
+              <div class="action-row"><label class="upload-control">上传菜品图<input type="file" class="product-upload" accept="image/jpeg,image/png" /></label><label class="check-label"><input class="product-available" name="product-available" type="checkbox" checked />可售</label></div>
+              <button type="submit" class="primary-button">保存商品</button>
+            </form>
+          </section>
+        </div>
+        <p class="interaction-result" role="status" aria-live="polite"></p>
+      </div>
+      <div class="view-rooms" hidden>
+        <header class="page-heading"><div><h1>私汤核验与房态</h1><p>核对订单、选择使用时间与房间后确认核销。</p></div></header>
+        <section class="surface verification-region" aria-label="私汤订单核验">
+          <div class="region-heading"><h2>私汤订单核验</h2><span class="meta-label">订单信息已脱敏</span></div>
+          <form class="order-search" data-endpoint=""><label>私汤订单二维码 / 订单号 / 票券号<input name="private-order" value="预览订单" autocomplete="off" /></label><button type="submit" class="quiet-button">查询订单</button></form>
+          <div class="order-layout">
+            <section class="order-summary" aria-label="所属订单"><div class="region-heading"><h3>核对订单</h3><span class="status settled">已支付</span></div><p class="order-identity">预览订单</p>
+              <dl><div><dt>订单金额</dt><dd class="order-price">¥@@PRIVATE_PRICE@@</dd></div><div><dt>票券状态</dt><dd>@@VOUCHER_STATUS@@</dd></div><div><dt>所属会员</dt><dd>已隐藏</dd></div><div><dt>预留电话</dt><dd>已隐藏</dd></div><div class="wide-field"><dt>预约时间</dt><dd>@@PRIVATE_TIMES@@</dd></div></dl>
+              <details><summary>查看私汤票券号</summary><p>票券标识已隐藏，仅展示排版。</p></details>
+            </section>
+            <section class="assignment-region" aria-label="使用时间与房间"><h3>使用时间与房间</h3><div class="field-row time-fields"><label>开始时间（北京时间）<input class="start-time" name="private-start" type="datetime-local" value="@@START@@" /></label><label>结束时间（北京时间）<input class="end-time" name="private-end" type="datetime-local" value="@@END@@" /></label></div><p class="help-text">管理员可调整使用时间，调整后需重新选择房间。</p>
+              <div class="region-heading room-selection-heading"><label for="@@THEME@@-room">选择绑定房间</label><button type="button" class="text-button refresh-rooms">刷新房间</button></div>
+              <select id="@@THEME@@-room" class="room-select" name="private-room"><option value="">请选择要绑定的房间</option>@@ROOM_OPTIONS@@</select><p class="time-error" role="alert"></p>
+            </section>
+          </div>
+          <footer class="verify-footer"><label class="check-label"><input type="checkbox" class="confirm-check" name="confirmed" />已核对订单票券、使用时间及所选房间</label><button type="button" class="primary-button confirm-private" disabled>确认核销并绑定房间</button></footer>
+          <p class="private-result" role="status" aria-live="polite"></p>
+        </section>
+        <section class="room-overview" aria-label="房态总览"><div class="region-heading"><h2>房态总览</h2><span class="meta-label">开发环境快照</span></div><div class="room-grid">@@ROOMS@@</div></section>
+        <div class="below-room-layout">
+          <section class="surface maintenance-region" aria-label="房间维修"><h2>房间维修</h2><label>选择维修房间<select name="maintenance-room"><option value="">请选择房间</option>@@ALL_ROOM_OPTIONS@@</select></label><label>维修备注<input name="maintenance-reason" autocomplete="off" value="前台调整房间维修状态" /></label><div class="action-row"><button type="button" class="quiet-button preview-action">设为维修</button><button type="button" class="text-button preview-action">取消维修</button></div></section>
+          <section class="surface purchase-region" aria-label="已购私汤预约信息"><div class="region-heading"><h2>已购私汤预约信息</h2><button type="button" class="text-button preview-action">刷新列表</button></div><p class="help-text">按预约开始时间排列，个人资料已隐藏。</p><table><thead><tr><th>用户名</th><th>预约时间</th><th>电话</th></tr></thead><tbody><tr><td>已隐藏</td><td>@@PURCHASE_TIMES@@</td><td>已隐藏</td></tr></tbody></table></section>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
