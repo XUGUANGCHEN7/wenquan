@@ -16,6 +16,7 @@ DeviceAuth = Annotated[AuthContext, Depends(require_roles(Role.DEVICE))]
 class PollRequest(BaseModel):
     worker_id: str
     reader_id: str
+    task_types: list[str] | None = None
 
 
 class StartRequest(BaseModel):
@@ -43,7 +44,8 @@ def poll(payload: PollRequest, auth: DeviceAuth, session: Session = Depends(get_
 
 @router.post("/{task_id}/claim")
 def claim(task_id: str, payload: PollRequest, auth: DeviceAuth, session: Session = Depends(get_db)):
-    task = DeviceService.claim(session, task_id, **payload.model_dump())
+    task = DeviceService.claim(session, task_id, worker_id=payload.worker_id,
+                               reader_id=payload.reader_id)
     session.commit()
     return task_dict(task)
 

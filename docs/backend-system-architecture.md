@@ -33,7 +33,7 @@
 | 测试 | pytest、FastAPI TestClient；MySQL 并发测试单独标记 `mysql` |
 | Web | Vue 3 + TypeScript + Vite + Pinia |
 | 小程序 | uni-app + Vue 3，编译目标 `mp-weixin` |
-| 设备服务 | Python 出站 Worker，当前提供 MockAdapter |
+| 设备服务 | Python 出站 Worker，MockAdapter + 58mm 小票 PrinterAdapter |
 
 ```mermaid
 flowchart LR
@@ -42,8 +42,9 @@ flowchart LR
     WEB[运营 Web] -->|HTTPS /api/v1| API
     API --> DB[(MySQL 8)]
     DS[Windows 设备服务] -->|认证 HTTPS 主动 poll| API
-    DS --> ADAPTER[设备适配器<br/>当前 Mock]
+    DS --> ADAPTER[设备适配器<br/>Mock + 小票打印]
     ADAPTER -.待联调.-> HW[NFC 读写器 / 柜锁 / 私汤锁]
+    ADAPTER --> PRT[USB 58mm 热敏打印机 DL-58P]
 ```
 
 - Web 不直接访问 USB、DLL、NFC 或园区私有端口。

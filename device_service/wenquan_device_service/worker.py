@@ -40,6 +40,20 @@ class MockAdapter:
         return None
 
 
+class CompositeAdapter:
+    """按 task_type 分派到具体适配器，未登记的类型交给默认适配器。"""
+
+    def __init__(self, adapters: dict[str, DeviceAdapter], default: DeviceAdapter | None = None):
+        self.adapters = adapters
+        self.default = default
+
+    def execute(self, task: dict) -> None:
+        adapter = self.adapters.get(task.get("task_type", ""), self.default)
+        if adapter is None:
+            raise DeviceFailure(f"no adapter for task type {task.get('task_type')}")
+        adapter.execute(task)
+
+
 class TaskWorker:
     def __init__(self, backend: WorkerBackend, adapter: DeviceAdapter, *, worker_id: str,
                  reader_id: str, journal_path: Path | str | None = None):

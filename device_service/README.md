@@ -1,6 +1,6 @@
 # Windows 本地设备服务
 
-该进程只主动向 FastAPI 发起 HTTPS 请求，领取并回传设备任务；云端无需访问园区内网。当前只包含明确标注的 Mock 适配器。
+该进程只主动向 FastAPI 发起 HTTPS 请求，领取并回传设备任务；云端无需访问园区内网。Mock 适配器仍负责卡片类任务，`PRINT_FOOD_TICKET` 走 ESC/POS 小票适配器。
 
 ```powershell
 $env:WENQUAN_API_BASE="http://127.0.0.1:8000/api/v1"
@@ -9,8 +9,19 @@ $env:WENQUAN_WORKER_ID="windows-frontdesk-01"
 $env:WENQUAN_READER_ID="mock-reader"
 $env:WENQUAN_MOCK_RESULT="SUCCEEDED" # SUCCEEDED / FAILED / UNKNOWN
 $env:WENQUAN_RESULT_JOURNAL=".\pending-device-result.json"
+$env:WENQUAN_PRINTER_NAME="DL-58P"   # Windows 打印队列名，Get-Printer 可查
+$env:WENQUAN_PRINTER_ENCODING="gbk"  # 得力 58mm 热敏机中文默认 GBK
+$env:WENQUAN_TASK_TYPES="PRINT_FOOD_TICKET" # 可选，只领取小票任务
 ..\.venv\Scripts\python.exe -m wenquan_device_service.main
 ```
+
+## 58mm 小票打印机
+
+- 打印链路：支付成功 → 后端创建 `PRINT_FOOD_TICKET` 任务 → 本服务轮询领取 → ESC/POS（GBK）→ Windows RAW 打印到队列。
+- 打印机需先在 Windows 安装驱动并出现打印队列（`Get-Printer` 能看到队列名），队列名填入 `WENQUAN_PRINTER_NAME`。
+- 未接打印机时可设置 `WENQUAN_PRINT_PREVIEW_DIR=".\print-preview"`：每次任务写出 `.txt` 预览和 `.bin` 原始 ESC/POS 字节，便于验证链路。
+- 58mm 纸宽 32 个半角字符/16 个汉字；机型无切刀，打印完走纸 4 行后手动撕纸。
+- 打印失败记为 `FAILED`，不会自动重打；门店可用后台补打接口重新入队。
 
 ## 安全与未知结果
 

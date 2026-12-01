@@ -3,6 +3,20 @@ from sqlalchemy import select
 from test_access import prepare
 
 
+def test_poll_can_filter_by_task_type(db):
+    from app.modules.devices.service import DeviceService
+
+    DeviceService.create_task(db, task_type="DIAGNOSTIC", idempotency_key="filter-diag", operator="test")
+    DeviceService.create_task(db, task_type="PRINT_FOOD_TICKET", idempotency_key="filter-print", operator="test")
+
+    print_task = DeviceService.poll(db, worker_id="worker-print", reader_id="printer",
+                                    task_types=["PRINT_FOOD_TICKET"])
+    assert print_task.task_type == "PRINT_FOOD_TICKET"
+    diagnostic = DeviceService.poll(db, worker_id="worker-mock", reader_id="reader",
+                                    task_types=["DIAGNOSTIC"])
+    assert diagnostic.task_type == "DIAGNOSTIC"
+
+
 def test_unknown_device_result_is_not_released_or_polled_as_new(db):
     from app.modules.access.models import CardBinding, Locker
     from app.modules.access.service import AccessService

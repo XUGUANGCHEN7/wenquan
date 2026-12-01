@@ -57,6 +57,52 @@ def test_visitor_payment_queues_once_with_server_price_snapshot(db):
         RefundService.request_for_order(db, order.order_no, reason="food policy pending")
 
 
+def test_paid_food_order_queues_print_ticket_task_once(db):
+    from app.modules.devices.models import DeviceTask
+    from app.modules.dining.service import DiningService
+    from app.modules.payments.service import PaymentService
+
+    make_member(db)
+    _, use = activate_room(db)
+    food, order = DiningService.create_order(
+        db, member_id=None, room_code=f"ROOM-{use.room.number}", items=[("menu-noodles", 2)]
+    )
+    payment = PaymentService.create_payment(db, order.order_no, None, "WECHAT")
+    PaymentService.confirm_mock(db, payment.payment_no, member_id=None, mock_enabled=True)
+
+    tasks = db.scalars(select(DeviceTask).where(DeviceTask.task_type == "PRINT_FOOD_TICKET")).all()
+    assert len(tasks) == 1
+    task = tasks[0]
+    assert task.status == "PENDING"
+    assert task.payload["pickup_no"] == f"Q{food.pickup_number:04d}"
+    assert task.payload["merchant_name"] == "山泉食坊"
+    assert task.payload["location"] == f"{use.room.number} 号私汤房"
+    assert task.payload["items"] == [
+        {"name": "暖汤荞麦面", "quantity": 2, "unit_price_cents": 3_800}]
+    assert task.payload["amount_cents"] == 7_600
+
+    PaymentService.confirm_mock(db, payment.payment_no, member_id=None, mock_enabled=True)
+    assert len(db.scalars(select(DeviceTask).where(DeviceTask.task_type == "PRINT_FOOD_TICKET")).all()) == 1
+
+
+def test_reprint_endpoint_requires_paid_order_and_queues_new_task(client, merchant_headers):
+    created = client.post("/api/v1/dining/orders", json={
+        "dining_scene": "PUBLIC_RESTAURANT", "fulfillment_target": "到店取餐",
+        "items": [{"menu_item_id": "menu-noodles", "quantity": 1}],
+    })
+    body = created.json()
+    denied = client.post(f"/api/v1/operations/dining/orders/{body['food_order_id']}/print",
+                         headers=merchant_headers)
+    assert denied.status_code == 409
+
+    payment = client.post(f"/api/v1/orders/{body['order_no']}/payments", json={"method": "wechat"})
+    client.post(f"/api/v1/payments/{payment.json()['payment_no']}/mock-confirm")
+    printed = client.post(f"/api/v1/operations/dining/orders/{body['food_order_id']}/print",
+                          headers=merchant_headers)
+    assert printed.status_code == 200
+    assert printed.json()["status"] == "PENDING"
+
+
 def test_old_room_use_becomes_paid_exception_after_guest_change(db):
     from app.modules.dining.service import DiningService
     from app.modules.payments.models import Order
