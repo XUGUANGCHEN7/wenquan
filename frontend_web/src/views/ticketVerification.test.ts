@@ -19,6 +19,7 @@ describe("ticket selection and batch admission", () => {
     model.selectAll(true)
     expect(model.state.selected).toEqual(["TC1", "TC2"])
     expect(model.canSubmit.value).toBe(false)
+    model.state.mode = "AUTO"
     model.state.lockerZones = { TC1: "MALE", TC2: "FEMALE" }
     expect(model.canSubmit.value).toBe(true)
     model.state.code = "other-code"
@@ -49,6 +50,7 @@ describe("ticket selection and batch admission", () => {
     model.state.code = "TC1"
     await model.lookup()
     model.selectAll(true)
+    model.state.mode = "AUTO"
     model.state.lockerZones = { TC1: "MALE", TC2: "MALE" }
     await model.admit()
     expect(model.state.error).toContain("网络超时")
@@ -80,6 +82,7 @@ describe("ticket selection and batch admission", () => {
     model.state.code = "TC1"
     await model.lookup()
     model.selectAll(true)
+    model.state.mode = "AUTO"
     model.state.lockerZones = { TC1: "MALE", TC2: "FEMALE" }
     await model.admit()
     expect(model.state.error).toContain("部分票券已核销")
@@ -96,6 +99,7 @@ it("submits a zone for each ticket and lets the server assign locker numbers", a
     return {order_no:"ORDER1",admitted_count:2,remaining_tickets:0,admitted_at:"",admissions:[]}
   } })
   model.state.code="ORDER1"; await model.lookup(); model.selectAll(true)
+  model.state.mode = "AUTO"
   model.state.lockerZones = {TC1:"MALE", TC2:""}
   expect(model.canSubmit.value).toBe(false)
   model.state.lockerZones.TC2="UNASSIGNED"
@@ -112,10 +116,11 @@ it("changes the request key when a zone is changed after an uncertain response",
   const requests: { key: string; zone: string }[] = []
   let sequence = 0
   const model = createTicketVerification({ lookup: async () => order, admit: async payload => {
-    requests.push({ key: payload.request_id, zone: payload.locker_zones.TC1 })
+    requests.push({ key: payload.request_id, zone: payload.locker_zones!.TC1 })
     throw new Error("网络超时")
   } }, () => `zone-request-${++sequence}`)
   model.state.code = "TC1"; await model.lookup(); model.state.selected = ["TC1"]
+  model.state.mode = "AUTO"
   model.state.lockerZones.TC1 = "MALE"; await model.admit()
   model.state.lockerZones.TC1 = "FEMALE"; await model.admit(); await model.admit()
   expect(requests).toEqual([
@@ -123,5 +128,25 @@ it("changes the request key when a zone is changed after an uncertain response",
     { key: "zone-request-2", zone: "FEMALE" },
     { key: "zone-request-2", zone: "FEMALE" },
   ])
+  model.dispose()
+})
+
+it("submits an explicit locker for each ticket in manual mode", async () => {
+  let sent: unknown
+  const model = createTicketVerification({ lookup: async () => order, admit: async payload => {
+    sent = payload
+    return { order_no: "ORDER1", admitted_count: 2, remaining_tickets: 0, admitted_at: "", admissions: [] }
+  } })
+  model.state.code = "ORDER1"; await model.lookup(); model.selectAll(true)
+  expect(model.state.mode).toBe("MANUAL")
+  model.state.lockerAssignments = { TC1: "locker-m01", TC2: "" }
+  expect(model.canSubmit.value).toBe(false)
+  model.state.lockerAssignments.TC2 = "locker-m01"
+  expect(model.canSubmit.value).toBe(false)
+  model.state.lockerAssignments.TC2 = "locker-f01"
+  expect(model.canSubmit.value).toBe(true)
+  await model.admit()
+  expect(sent).toMatchObject({ locker_assignments: { TC1: "locker-m01", TC2: "locker-f01" } })
+  expect(sent).not.toHaveProperty("locker_zones")
   model.dispose()
 })

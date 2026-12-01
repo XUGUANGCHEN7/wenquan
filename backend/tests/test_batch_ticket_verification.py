@@ -94,3 +94,28 @@ def test_failure_during_batch_rolls_back_already_written_admission(client, membe
     assert result.status_code == 409
     detail = client.get(f"/api/v1/tickets/orders/{order_no}", headers=member_headers).json()
     assert all(ticket["status"] == "UNUSED" for ticket in detail["tickets"])
+
+
+def test_verification_records_are_queryable_by_date(client, member_headers, frontdesk_headers):
+    from datetime import datetime
+
+    from app.modules.catalog.business_hours import BEIJING
+
+    order_no, tickets = make_order(client, member_headers)
+    admitted = client.post("/api/v1/operations/tickets/admit-batch", headers=frontdesk_headers, json={
+        "order_no": order_no, "ticket_nos": tickets[:2], "request_id": "records-list"})
+    assert admitted.status_code == 200, admitted.text
+    today = datetime.now(BEIJING).date()
+    response = client.get(f"/api/v1/operations/verification-records?report_date={today}",
+                          headers=frontdesk_headers)
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["report_date"] == str(today)
+    assert data["ticket_verifications"] == 2
+    assert {record["ticket_no"] for record in data["records"]} == set(tickets[:2])
+    assert all(record["order_no"] == order_no for record in data["records"])
+    empty = client.get("/api/v1/operations/verification-records?report_date=2000-01-01",
+                       headers=frontdesk_headers)
+    assert empty.json()["ticket_verifications"] == 0
+    assert client.get(f"/api/v1/operations/verification-records?report_date={today}",
+                      headers=member_headers).status_code == 403

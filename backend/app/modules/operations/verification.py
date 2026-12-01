@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from hashlib import sha256
 from typing import Annotated, Literal
 
@@ -11,7 +11,9 @@ from sqlalchemy.exc import IntegrityError
 from app.core.auth import AuthContext, Role, require_roles
 from app.core.database import get_db
 from app.core.errors import ApiError
+from app.modules.access.models import Locker, ManualLockerUse
 from app.modules.audit import audit
+from app.modules.catalog.business_hours import BEIJING
 from app.modules.common import utcnow
 from app.modules.identity.models import Member
 from app.modules.identity.sessions import profile
@@ -79,6 +81,37 @@ def verification_summary(auth: DeskFinanceAuth, report_date: date | None = None,
             "private_verifications": private_count}
 
 
+@router.get("/verification-records")
+def verification_records(auth: DeskFinanceAuth, report_date: date | None = None,
+                         session: Session = Depends(get_db)):
+    day = report_date or datetime.now(BEIJING).date()
+    start = datetime.combine(day, time.min, tzinfo=BEIJING).astimezone(timezone.utc).replace(tzinfo=None)
+    end = start + timedelta(days=1)
+    rows = session.execute(
+        select(Admission, Ticket, Order, Locker)
+        .join(Ticket, Ticket.id == Admission.ticket_id)
+        .join(TicketBatch, TicketBatch.id == Ticket.batch_id)
+        .join(Order, Order.id == TicketBatch.order_id)
+        .outerjoin(ManualLockerUse, ManualLockerUse.ticket_id == Ticket.id)
+        .outerjoin(Locker, Locker.id == ManualLockerUse.locker_id)
+        .where(Admission.admitted_at >= start, Admission.admitted_at < end)
+        .order_by(Admission.admitted_at.desc())
+    ).all()
+
+    def iso_utc(value: datetime | None):
+        if value is None:
+            return None
+        return value.isoformat() + "Z" if value.tzinfo is None else value.isoformat()
+
+    records = [{
+        "admission_id": admission.id, "ticket_no": ticket.ticket_no, "order_no": order.order_no,
+        "category": ticket.category, "price_cents": ticket.price_cents,
+        "operator": admission.operator, "admitted_at": iso_utc(admission.admitted_at),
+        "locker": {"number": locker.number, "zone": locker.zone} if locker else None,
+    } for admission, ticket, order, locker in rows]
+    return {"report_date": day, "ticket_verifications": len(records), "records": records}
+
+
 @router.get("/orders/{order_no}")
 def order_lookup(order_no: str, auth: DeskFinanceAuth, session: Session = Depends(get_db)):
     order = session.scalar(select(Order).where(Order.order_no == order_no))
@@ -134,6 +167,8 @@ def admit_batch(payload: BatchVerificationRequest, auth: DeskAuth, session: Sess
         raise ApiError(422, "DUPLICATE_TICKET", "不能重复勾选同一张票券")
     if payload.locker_zones and (set(payload.locker_zones) != set(selected) or payload.locker_assignments):
         raise ApiError(422, "LOCKER_ZONE_SELECTION_INVALID", "请为每张已选票券选择柜区，不可同时手选柜号")
+    if payload.locker_assignments and set(payload.locker_assignments) != set(selected):
+        raise ApiError(422, "LOCKER_SELECTION_INVALID", "请为每张已选票券选择柜号")
     order = session.scalar(select(Order).where(Order.order_no == payload.order_no).with_for_update())
     if order is None or order.order_type != "TICKET":
         raise ApiError(404, "TICKET_ORDER_NOT_FOUND", "公共票订单不存在")
@@ -166,6 +201,13 @@ def admit_batch(payload: BatchVerificationRequest, auth: DeskAuth, session: Sess
             assignments, allocations = assign_lockers_by_zone(session, payload.locker_zones, tickets, auth.role, payload.request_id)
         else:
             assign_lockers(session, assignments, tickets, auth.role, payload.request_id)
+            if assignments:
+                from app.modules.access.models import Locker
+                lockers = session.scalars(select(Locker).where(Locker.id.in_(list(assignments.values())))).all()
+                by_id = {locker.id: locker for locker in lockers}
+                allocations = {ticket_no: {"id": by_id[locker_id].id, "number": by_id[locker_id].number,
+                                           "zone": by_id[locker_id].zone}
+                               for ticket_no, locker_id in assignments.items() if locker_id in by_id}
         admissions = []
         for ticket_no in selected:
             item_id = sha256(f"bulk:{payload.request_id}:{ticket_no}".encode()).hexdigest()
@@ -181,7 +223,7 @@ def admit_batch(payload: BatchVerificationRequest, auth: DeskAuth, session: Sess
         result["locker_assignments"] = assignments
         if payload.locker_zones:
             result["locker_zones"] = payload.locker_zones
-            result["locker_allocations"] = allocations
+        result["locker_allocations"] = allocations
         session.add(AdmissionBatch(request_id=payload.request_id, order_id=order_id,
                                    ticket_nos=selected, result=result))
         session.commit()

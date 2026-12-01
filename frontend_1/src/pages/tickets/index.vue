@@ -2,6 +2,7 @@
 import { computed, ref } from "vue"
 import { onLoad } from "@dcloudio/uni-app"
 import { request, payOrder, showError } from "../../utils/api"
+import config from "../../config.js"
 import { getToken } from "../../utils/session"
 import { formatMoney } from "../../utils/money"
 
@@ -17,7 +18,7 @@ const adultDisplay = computed(() => formatMoney(adultPrice.value))
 const childDisplay = computed(() => formatMoney(childPrice.value))
 const paymentMethod = ref("WECHAT")
 const contactPhone = ref("")
-const phoneValid = computed(() => /^1[3-9][0-9]{9}$/.test(contactPhone.value.trim()))
+const phoneValid = computed(() => config.development ? /^\d{11}$/.test(contactPhone.value.trim()) : /^1[3-9][0-9]{9}$/.test(contactPhone.value.trim()))
 const submitting = ref(false)
 const loading = ref(true)
 

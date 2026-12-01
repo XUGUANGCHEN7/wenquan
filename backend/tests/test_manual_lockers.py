@@ -43,3 +43,13 @@ def test_manual_lockers_expand_assign_with_ticket_and_finish(client, db, member_
     assert client.put(f"/api/v1/operations/lockers/{lockers[0]['id']}/zone",headers=frontdesk_headers,json={'zone':'MALE'}).status_code==409
     assert client.put(f"/api/v1/operations/lockers/{lockers[1]['id']}/zone",headers=frontdesk_headers,json={'zone':'MALE'}).status_code==200
     assert client.post('/api/v1/operations/lockers/expand',headers=member_headers,json={'zone':'MALE','count':1}).status_code==403
+
+    history = client.get(f"/api/v1/operations/lockers/{lockers[0]['id']}/uses", headers=frontdesk_headers)
+    assert history.status_code == 200, history.text
+    uses = history.json()["uses"]
+    assert len(uses) == 2
+    assert uses[0]["ticket_no"] == tickets[1]["ticket_no"] and uses[0]["status"] == "ACTIVE"
+    assert uses[1]["ticket_no"] == tickets[0]["ticket_no"] and uses[1]["status"] == "ENDED"
+    assert uses[1]["order_no"] == order
+    assert uses[1]["started_at"] and uses[1]["ended_at"]
+    assert client.get(f"/api/v1/operations/lockers/{lockers[0]['id']}/uses", headers=member_headers).status_code == 403

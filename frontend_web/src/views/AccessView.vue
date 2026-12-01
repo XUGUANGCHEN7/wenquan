@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { api } from "../api"
 import type { AccessOverview } from "../api/types"
-import { statusText } from "../utils/format"
+import { formatDateTime, statusText } from "../utils/format"
 import PageHeader from "../components/PageHeader.vue"
 import DataState from "../components/DataState.vue"
 import StatusBadge from "../components/StatusBadge.vue"
@@ -19,6 +19,20 @@ const { state: listState, filtered, visible: lockers, currentPage, pageCount } =
 const jumpPage = ref(1)
 watch(currentPage, value => { jumpPage.value = value })
 onBeforeUnmount(list.dispose)
+interface LockerUseRecord { id: string; ticket_no: string; order_no: string; status: string; started_at: string; ended_at: string | null }
+interface LockerHistory { locker_id: string; number: string; zone: string; uses: LockerUseRecord[] }
+const historyOpen = ref(false), historyLoading = ref(false), historyError = ref("")
+const historyLocker = ref<{ number: string; zone: string } | null>(null)
+const historyUses = ref<LockerUseRecord[]>([])
+const historyStatusLabel = (status: string) => status === "ACTIVE" ? "使用中" : "已结束"
+async function openHistory(locker: AccessOverview["lockers"][number]) {
+  historyOpen.value = true; historyLocker.value = { number: locker.number, zone: locker.zone }
+  historyLoading.value = true; historyError.value = ""; historyUses.value = []
+  try { historyUses.value = (await api.get<LockerHistory>(`/operations/lockers/${locker.id}/uses`)).uses }
+  catch (cause) { historyError.value = cause instanceof Error ? cause.message : "读取使用记录失败" }
+  finally { historyLoading.value = false }
+}
+function closeHistory() { historyOpen.value = false }
 function jump() { listState.page = Math.min(pageCount.value, Math.max(1, Math.trunc(Number(jumpPage.value)) || 1)); jumpPage.value = currentPage.value }
 const tasks = computed(() => data.value?.device_tasks.filter(task => data.value?.lockers.some(row => row.id === task.locker_id && row.zone === zone.value)) || [])
 async function load() {
@@ -70,10 +84,11 @@ onMounted(load)
         <button type="button" class="button secondary compact" :disabled="currentPage >= pageCount" @click="listState.page = currentPage + 1">下一页</button>
         <form class="locker-jump" @submit.prevent="jump"><label>跳至第<input v-model.number="jumpPage" type="number" min="1" :max="pageCount" aria-label="跳转页码" />页</label><button type="submit" class="button secondary compact">跳转</button></form>
       </div>
-      <div class="table-wrap locker-table"><table><thead><tr><th>柜号</th><th>状态</th><th>票券号</th><th>所属区域</th><th v-if="editing">操作</th></tr></thead><tbody>
+      <div class="table-wrap locker-table"><table><thead><tr><th>柜号</th><th>状态</th><th>票券号</th><th>所属区域</th><th>使用记录</th><th v-if="editing">操作</th></tr></thead><tbody>
         <tr v-for="locker in lockers" :key="locker.id">
           <td>{{ locker.number }}</td><td><StatusBadge class="locker-status" :status="locker.status" /></td><td>{{ locker.ticket_no || '—' }}</td>
           <td><select v-if="editing" :value="locker.zone" :aria-label="locker.number + ' 所属区域'" :disabled="busy || locker.status!=='FREE'" @change="move(locker.id,$event)"><option v-for="value in ['MALE','FEMALE']" :key="value" :value="value">{{ zoneName(value) }}</option></select><span v-else>{{ zoneName(locker.zone) }}</span></td>
+          <td><button type="button" class="button secondary compact" :disabled="busy" @click="openHistory(locker)">查看记录</button></td>
           <td v-if="editing"><div class="locker-actions">
             <button v-if="locker.status==='IN_USE' && locker.ticket_no" class="button secondary compact" :disabled="busy" @click="finish(locker.id,locker.manual_use_id)">结束 / 取消使用</button>
             <button type="button" class="button secondary compact" :disabled="busy || !['FREE','DISABLED'].includes(locker.status)" :aria-label="(locker.status === 'DISABLED' ? '启用柜位 ' : '停用柜位 ') + locker.number" @click="setEnabled(locker.id,locker.status === 'DISABLED')">{{ locker.status === 'DISABLED' ? '启用' : '停用' }}</button>
@@ -84,6 +99,34 @@ onMounted(load)
       <h3>本区设备任务</h3><p class="hint">人工分柜不会生成设备任务；这里保留已有设备任务记录。</p><div v-for="task in tasks" :key="task.id" class="simple-row"><span>{{ task.task_type }}</span><span>{{ statusText(task.status) }}</span><small>{{ task.raw_error || task.task_no }}</small></div>
     </section>
   </DataState>
+  <div v-if="historyOpen" class="modal-backdrop" @click.self="closeHistory">
+    <div class="modal-card" role="dialog" aria-modal="true" :aria-label="`${historyLocker?.number ?? ''} 号柜使用记录`">
+      <div class="modal-head">
+        <div>
+          <h2>{{ historyLocker?.number }} 号柜使用记录</h2>
+          <p class="hint">{{ historyLocker ? zoneName(historyLocker.zone) : '' }} · 共 {{ historyUses.length }} 次</p>
+        </div>
+        <button type="button" class="button secondary compact" @click="closeHistory">关闭</button>
+      </div>
+      <p v-if="historyLoading" class="hint">正在读取使用记录…</p>
+      <p v-else-if="historyError" class="form-error">{{ historyError }}</p>
+      <p v-else-if="!historyUses.length" class="hint">该柜位暂无使用记录。</p>
+      <div v-else class="table-wrap history-table">
+        <table>
+          <thead><tr><th>票券号</th><th>订单号</th><th>开始时间</th><th>结束时间</th><th>状态</th></tr></thead>
+          <tbody>
+            <tr v-for="use in historyUses" :key="use.id">
+              <td class="mono">{{ use.ticket_no }}</td>
+              <td class="mono">{{ use.order_no }}</td>
+              <td>{{ formatDateTime(use.started_at) }}</td>
+              <td>{{ use.ended_at ? formatDateTime(use.ended_at) : '—' }}</td>
+              <td><span class="history-status" :data-status="use.status">{{ historyStatusLabel(use.status) }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
 </template>
 <style scoped>
 .zone-tabs,.expand-row{display:flex;align-items:end;gap: var(--space-3);flex-wrap:wrap;margin-bottom: var(--space-6)}
@@ -107,5 +150,14 @@ onMounted(load)
 .locker-status[data-status="RESERVED"]{color:var(--warn);background:var(--warn-soft)}
 .locker-status[data-status="UNKNOWN"],.locker-status[data-status="CLEAR_FAILED"]{color:var(--danger);background:var(--danger-soft)}
 h3{margin-top: var(--space-8)}
+.modal-backdrop{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(24,20,14,.45)}
+.modal-card{width:min(880px,100%);max-height:86vh;overflow:auto;background:var(--surface);border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.22);padding:24px}
+.modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}
+.modal-head h2{margin:0;font-size:18px}
+.modal-head .hint{margin:6px 0 0}
+.history-table{max-height:56vh;overflow:auto}
+.history-table td{font-size:13px}
+.history-status{display:inline-block;padding: var(--space-1) var(--space-3);border-radius:6px;font-size:12px;font-weight:600;color:var(--neutral);background:var(--neutral-soft)}
+.history-status[data-status="ACTIVE"]{color:var(--info);background:var(--info-soft)}
 @media(max-width:700px){.locker-filters input{width:100%}.locker-filters label:first-child{width:100%}}
 </style>

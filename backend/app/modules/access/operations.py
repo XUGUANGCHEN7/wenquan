@@ -11,7 +11,8 @@ from app.core.database import get_db
 from app.core.errors import ApiError
 from app.modules.access.models import Card, CardBinding, Deposit, Locker, ManualLockerUse
 from app.modules.access.service import AccessService
-from app.modules.tickets.models import Ticket
+from app.modules.tickets.models import Ticket, TicketBatch
+from app.modules.payments.models import Order
 from app.modules.common import new_id
 from sqlalchemy.exc import IntegrityError
 from app.modules.audit import audit
@@ -241,6 +242,33 @@ def finish_manual_locker(locker_id: str, payload: FinishLockerRequest, request: 
     locker = finish_locker(session, locker_id, payload.reason, auth.role, request.state.request_id, payload.manual_use_id)
     session.commit()
     return {"id":locker.id,"status":locker.status}
+
+
+@router.get("/lockers/{locker_id}/uses")
+def locker_uses(locker_id: str, auth: DeskAuth, session: Session = Depends(get_db)):
+    locker = session.get(Locker, locker_id)
+    if locker is None:
+        raise ApiError(404, "LOCKER_NOT_FOUND", "柜位不存在")
+    rows = session.execute(
+        select(ManualLockerUse, Ticket, TicketBatch, Order)
+        .join(Ticket, Ticket.id == ManualLockerUse.ticket_id)
+        .join(TicketBatch, TicketBatch.id == Ticket.batch_id)
+        .join(Order, Order.id == TicketBatch.order_id)
+        .where(ManualLockerUse.locker_id == locker_id)
+        .order_by(ManualLockerUse.started_at.desc())
+        .limit(100)
+    ).all()
+
+    def iso_utc(value):
+        if value is None:
+            return None
+        return value.isoformat() + "Z" if value.tzinfo is None else value.isoformat()
+
+    return {"locker_id": locker.id, "number": locker.number, "zone": locker.zone,
+            "uses": [{"id": use.id, "ticket_no": ticket.ticket_no, "order_no": order.order_no,
+                      "status": use.status, "started_at": iso_utc(use.started_at),
+                      "ended_at": iso_utc(use.ended_at)}
+                     for use, ticket, _batch, order in rows]}
 
 
 @router.delete("/lockers/{locker_id}")

@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from typing import Annotated, Literal
 
@@ -7,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.auth import AuthContext, Role, require_roles
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import ApiError
 from app.modules.payments.models import Order
@@ -19,12 +21,17 @@ DeskAuth = Annotated[AuthContext, Depends(require_roles(Role.FRONTDESK, Role.ADM
 
 
 class TicketOrderRequest(BaseModel):
-    contact_phone: str = Field(pattern=r"^1[3-9][0-9]{9}$")
+    contact_phone: str
 
-    @field_validator("contact_phone", mode="before")
+    @field_validator("contact_phone")
     @classmethod
-    def trim_phone(cls, value):
-        return value.strip() if isinstance(value, str) else value
+    def validate_phone(cls, value: str) -> str:
+        value = value.strip()
+        # 开发环境允许任意 11 位数字便于测试，生产仍要求真实手机号格式。
+        pattern = r"^1[3-9][0-9]{9}$" if get_settings().is_production else r"^[0-9]{11}$"
+        if not re.fullmatch(pattern, value):
+            raise ValueError("contact_phone must be 11 digits")
+        return value
 
     visit_date: date | None = None
     day_type: Literal["WEEKDAY", "HOLIDAY"] | None = None
