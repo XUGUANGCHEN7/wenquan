@@ -27,9 +27,13 @@ class DeviceService:
         return task
 
     @staticmethod
-    def poll(session: Session, *, worker_id: str, reader_id: str) -> DeviceTask | None:
-        return session.scalar(select(DeviceTask).where(DeviceTask.status == "PENDING")
-                              .order_by(DeviceTask.created_at).limit(1).with_for_update(skip_locked=True))
+    def poll(session: Session, *, worker_id: str, reader_id: str,
+             task_types: list[str] | None = None) -> DeviceTask | None:
+        query = select(DeviceTask).where(DeviceTask.status == "PENDING")
+        if task_types:
+            query = query.where(DeviceTask.task_type.in_(task_types))
+        return session.scalar(query.order_by(DeviceTask.created_at).limit(1)
+                              .with_for_update(skip_locked=True))
 
     @staticmethod
     def claim(session: Session, task_id: str, *, worker_id: str, reader_id: str) -> DeviceTask:

@@ -1,3 +1,6 @@
+from datetime import timedelta
+from typing import TYPE_CHECKING
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -6,6 +9,9 @@ from app.modules.common import new_business_no, new_id, utcnow
 from app.modules.dining.models import DiningPickupNumber, FoodOrder, FoodOrderItem, MenuItem, Merchant, RoomQrCode
 from app.modules.payments.models import Order
 from app.modules.rooms.models import RoomUse
+
+if TYPE_CHECKING:
+    from app.modules.devices.models import DeviceTask
 
 
 class DiningService:
@@ -87,6 +93,40 @@ class DiningService:
         return food, order
 
     @staticmethod
+    def ticket_payload(session: Session, order: Order, food: FoodOrder) -> dict:
+        merchant = session.get(Merchant, food.merchant_id)
+        if food.dining_scene == "PUBLIC_RESTAURANT":
+            location = f"公共餐厅 · {food.fulfillment_target or '到店取餐'}"
+        elif food.room is not None:
+            location = f"{food.room.number} 号私汤房"
+        else:
+            location = "私汤房"
+        paid_at = order.paid_at or utcnow()
+        local_time = (paid_at + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M")
+        return {
+            "pickup_no": f"Q{food.pickup_number:04d}",
+            "order_no": order.order_no,
+            "merchant_name": merchant.name if merchant else "",
+            "dining_scene": food.dining_scene,
+            "location": location,
+            "utensils": food.utensils,
+            "created_at": local_time,
+            "amount_cents": order.amount_cents,
+            "items": [{"name": line.name_snapshot, "quantity": line.quantity,
+                       "unit_price_cents": line.unit_price_cents} for line in food.items],
+        }
+
+    @staticmethod
+    def queue_print_task(session: Session, order: Order, food: FoodOrder, *,
+                         idempotency_key: str | None = None) -> "DeviceTask":
+        from app.modules.devices.service import DeviceService
+
+        return DeviceService.create_task(session, task_type="PRINT_FOOD_TICKET",
+                                         idempotency_key=idempotency_key or f"print-food-{order.order_no}",
+                                         operator="system:dining", room_id=food.room_id,
+                                         payload=DiningService.ticket_payload(session, order, food))
+
+    @staticmethod
     def mark_paid(session: Session, order: Order) -> str:
         food = session.get(FoodOrder, order.business_id, with_for_update=True)
         if food is None:
@@ -117,6 +157,7 @@ class DiningService:
         food.fulfillment_status = "QUEUED"
         food.queued_at = utcnow()
         session.flush()
+        DiningService.queue_print_task(session, order, food)
         return "PAID"
 
     @staticmethod
