@@ -1,117 +1,84 @@
-.home-page { --sn-green: #246b61; --sn-paper: #f8f6f1; padding: 24rpx 28rpx 150rpx; background: var(--sn-paper); }
-.home-shell { min-height: 100vh; }
+/* Hallmark v2.0.0 | theme: Garden (by request), adapted to #1f5b4d | shape: app screen | home: search, full artwork, ruled merchant list */
+/* Critique: let the existing banner carry the opening; keep storefront names prominent in the list. */
+.home-page { padding: 0 0 32rpx; }
+.home-shell { padding: 0 var(--garden-gutter); }
+.room-order-hint { display: block; margin-top: 20rpx; color: var(--sn-muted); font-size: 24rpx; }
 
 .home-search {
-  margin-top: 20rpx;
-  --wot-search-padding: 0;
-  --wot-search-bg: transparent;
-  --wot-search-input-bg: #ffffff;
-  --wot-search-cover-bg: #ffffff;
-  --wot-search-input-height: 78rpx;
-  --wot-search-input-radius: 40rpx;
-  --wot-search-field-padding: 0 12rpx 0 26rpx;
-  --wot-search-icon-color: var(--sn-green);
-  --wot-search-placeholder-color: #9aa39d;
+  margin-top: 28rpx;
+  padding-right: 22rpx;
+  border: 1px solid var(--sn-line);
+  border-radius: 999rpx;
+  --wot-search-padding: 0 22rpx 0 0;
+  --wot-search-bg: var(--sn-card-warm);
+  --wot-search-input-bg: transparent;
+  --wot-search-cover-bg: transparent;
+  --wot-search-input-height: 72rpx;
+  --wot-search-field-padding: 0 12rpx 0 24rpx;
+  --wot-search-icon-color: var(--sn-muted);
+  --wot-search-placeholder-color: var(--sn-muted);
   --wot-search-cancel-color: var(--sn-green);
-  --wot-search-cancel-font-size: 24rpx;
+  --wot-search-cancel-font-size: 26rpx;
   --wot-search-block-margin-right: 0;
 }
-.home-search .wd-search__block { box-shadow: var(--sn-shadow-soft); }
-.home-search .wd-search__cancel { flex: none; padding-left: 20rpx; }
+.home-search .wd-search__cancel { flex: none; padding-left: 16rpx; font-weight: 650; }
 
 .hero-card {
-  position: relative;
-  height: 310rpx;
   margin-top: 22rpx;
   overflow: hidden;
-  border-radius: 28rpx;
-  background: linear-gradient(135deg, #0f4c3f 0%, #246b61 58%, #2f7160 100%);
-  box-shadow: 0 20rpx 46rpx rgba(18, 63, 53, 0.2);
+  border-radius: var(--garden-photo-radius);
+  background: var(--sn-green-deep);
 }
-/* 图片与卡片同为 694×310rpx（2.24:1）比例，整卡铺满；绿色渐变仅作加载兜底。 */
-.hero-banner {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
+.hero-banner { display: block; width: 100%; }
 
-.home-error { margin-top: 20rpx; --wot-notice-bar-danger-bg: #faece4; --wot-notice-bar-danger-color: #8b4d39; }
+.home-error {
+  margin-top: 20rpx;
+  --wot-notice-bar-danger-bg: var(--garden-error-bg);
+  --wot-notice-bar-danger-color: var(--garden-error-ink);
+}
 .home-loading { padding: 90rpx 0; }
 
 .section-head {
-  margin-top: 34rpx;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16rpx;
+  margin-top: 24rpx;
+  padding-top: 20rpx;
+  border-top: 1px solid var(--sn-green-deep);
 }
-.cart-tip {
-  flex: none;
-  padding: 8rpx 16rpx;
-  border-radius: 20rpx;
-  color: var(--sn-green);
-  background: var(--sn-green-soft);
-  font-size: 18rpx;
-}
+.section-summary { display: flex; justify-content: space-between; align-items: baseline; gap: 16rpx; }
+.home-page .section-title { font: 600 43rpx/1.25 var(--garden-display); overflow-wrap: anywhere; }
+.home-page .section-sub { margin-top: 0; font-size: 23rpx; text-align: right; }
+.cart-tip { margin-top: 12rpx; color: var(--sn-green); font-size: 20rpx; text-align: right; }
 
-.merchant-list { margin-top: 20rpx; display: flex; flex-direction: column; gap: 18rpx; }
-.merchant-card {
-  padding: 16rpx;
+.merchant-list { margin-top: 12rpx; }
+.merchant-card,
+.dish-result {
   display: flex;
   align-items: center;
-  gap: 18rpx;
-  border-radius: 26rpx;
-  background: #fff;
-  box-shadow: var(--sn-shadow-soft);
+  gap: 28rpx;
+  padding: 18rpx 0;
+  border-bottom: 1px solid var(--sn-line);
 }
-.merchant-cover {
+.merchant-card:active,
+.dish-result:active { background: var(--sn-green-soft); }
+
+.merchant-cover,
+.dish-thumb {
   flex: none;
-  width: 112rpx;
-  height: 112rpx;
-  border-radius: 20rpx;
-  background: var(--sn-gold-soft);
+  border-radius: var(--garden-photo-radius);
+  background: var(--sn-green-soft);
 }
-.merchant-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8rpx; }
-.merchant-name {
-  color: var(--sn-green-deep);
-  font-size: 30rpx;
-  font-weight: 700;
-  line-height: 1.3;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.merchant-desc {
-  color: var(--sn-muted);
-  font-size: 21rpx;
-  line-height: 1.4;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.merchant-arrow { flex: none; width: 34rpx; display: flex; justify-content: flex-end; }
+.merchant-cover { width: 168rpx; height: 164rpx; }
+.merchant-info,
+.dish-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10rpx; }
+.merchant-name,
+.dish-name { color: var(--sn-green-deep); font: 600 39rpx/1.3 var(--garden-display); overflow-wrap: anywhere; }
+.merchant-desc,
+.dish-desc { color: var(--sn-muted); font-size: 24rpx; line-height: 1.45; overflow-wrap: anywhere; }
+.merchant-arrow { flex: none; color: var(--sn-muted); }
 .merchant-cart-count { color: var(--sn-green); font-size: 20rpx; line-height: 1.4; }
 
 .search-block { margin-top: 20rpx; }
-.search-block-title {
-  display: block;
-  margin-bottom: 12rpx;
-  color: var(--sn-muted);
-  font-size: 20rpx;
-  letter-spacing: 1rpx;
-}
-.dish-result {
-  margin-bottom: 14rpx;
-  padding: 16rpx;
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
-  border-radius: 22rpx;
-  background: #fff;
-  box-shadow: var(--sn-shadow-soft);
-}
-.dish-thumb { flex: none; width: 104rpx; height: 104rpx; border-radius: 16rpx; background: var(--sn-gold-soft); }
-.dish-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7rpx; }
-.dish-name { color: var(--sn-ink); font-size: 26rpx; font-weight: 650; line-height: 1.3; }
-.dish-desc { color: var(--sn-muted); font-size: 19rpx; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dish-price { flex: none; color: var(--sn-green); font-size: 28rpx; font-weight: 700; }
+.search-block-title { color: var(--sn-muted); font-size: 22rpx; }
+.dish-thumb { width: 104rpx; height: 104rpx; }
+.dish-name { font-size: 30rpx; }
+.dish-desc { font-size: 21rpx; }
+.dish-price { flex: none; max-width: 36%; overflow-wrap: anywhere; color: var(--sn-green); font: 500 30rpx/1.3 var(--garden-price); }

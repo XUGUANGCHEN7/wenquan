@@ -16,6 +16,8 @@ let instance = 0
 async function environment({ failPayment = false, scene = "PUBLIC_RESTAURANT" } = {}) {
   const saved = new Map()
   const urls = [], orders = [], errors = [], payments = [], alerts = []
+  const location = vue.reactive({ scene, roomCode: "ROOM-01", roomNumber: "01", canOrder: true })
+  let serverCanOrder = true
   globalThis.uni = {
     getStorageSync: key => saved.get(key),
     setStorageSync: (key, value) => saved.set(key, JSON.parse(JSON.stringify(value))),
@@ -58,15 +60,20 @@ async function environment({ failPayment = false, scene = "PUBLIC_RESTAURANT" } 
       if (dependency.endsWith("/session")) return { getToken: () => "" }
       if (dependency.endsWith("/dining-store")) return {
         isPublicRestaurant: vue.ref(scene === "PUBLIC_RESTAURANT"),
-        diningLocation: { scene, roomCode: "ROOM-01", roomNumber: "01", canOrder: true },
-        loadLocation() {}, setPrivateRoom() {},
+        diningLocation: location,
+        loadLocation() {},
+        refreshDiningLocation: async () => {
+          location.canOrder = scene === "PUBLIC_RESTAURANT" || serverCanOrder
+          return location.canOrder
+        },
       }
       return {}
     }, module, module.exports)
     const state = module.exports.default.setup({}, { expose() {} })
     return { state, load: options => load(options) }
   }
-  return { cart, page, urls, orders, errors, payments, alerts, saved }
+  return { cart, page, urls, orders, errors, payments, alerts, saved,
+    endRoomUse: () => { serverCanOrder = false } }
 }
 
 test("public checkout omits utensils while private checkout saves the chosen count; both show pickup number", async () => {
@@ -86,23 +93,36 @@ test("public checkout omits utensils while private checkout saves the chosen cou
 test("stacked merchant pages keep their own quantities and checkout destinations", async () => {
   const e = await environment()
   const a = e.page("merchant"), b = e.page("merchant")
-  a.load({ merchant_id: "A" })
-  b.load({ merchant_id: "B" })
-  await new Promise(resolve => setImmediate(resolve))
-  a.state.changeQuantity(products[0], 1)
-  a.state.changeQuantity(products[0], 1)
+  await a.load({ merchant_id: "A" })
+  await b.load({ merchant_id: "B" })
+  await a.state.changeQuantity(products[0], 1)
+  await a.state.changeQuantity(products[0], 1)
   assert.equal(b.state.showCartBar.value, false)
   assert.equal(b.state.quantityOf(products[0].id), 0)
-  b.state.changeQuantity(products[1], 1)
+  await b.state.changeQuantity(products[1], 1)
   assert.equal(a.state.cartCount.value, 2)
   assert.equal(a.state.cartTotal.value, "24.00")
   assert.equal(b.state.cartCount.value, 1)
-  a.state.goCheckout()
-  b.state.goCheckout()
+  await a.state.goCheckout()
+  await b.state.goCheckout()
   assert.deepEqual(e.urls, ["/pages/checkout/index?merchant_id=A", "/pages/checkout/index?merchant_id=B"])
   a.state.clearCartAndBack()
   assert.equal(a.state.cartCount.value, 0)
   assert.equal(b.state.cartCount.value, 1)
+})
+
+test("merchant blocks adding items and checkout after a private room ends", async () => {
+  const e = await environment({ scene: "PRIVATE_ROOM" })
+  const merchant = e.page("merchant")
+  await merchant.load({ merchant_id: "A" })
+  await merchant.state.changeQuantity(products[0], 1)
+  assert.equal(merchant.state.cartCount.value, 1)
+  e.endRoomUse()
+  await merchant.state.changeQuantity(products[0], 1)
+  await merchant.state.goCheckout()
+  assert.equal(merchant.state.cartCount.value, 1)
+  assert.equal(merchant.state.showCartBar.value, false)
+  assert.deepEqual(e.urls, [])
 })
 
 test("checkout submits only the selected merchant and payment clears only that cart", async () => {

@@ -69,7 +69,6 @@ function goDetails(order) {
 <template>
   <view class="page orders-page">
     <view v-if="memberFilter" class="orders-member-filter"><text>{{ memberFilter === 'REFUND' ? '退款记录' : '我的卡券 · 待使用' }}</text><button @tap="selectCategory('ALL')">查看全部订单</button></view>
-    <view v-if="state.exampleMode" class="orders-example-note">示例预览 · 非真实购买记录，示例票券号不能用于前台核销。真实票券需付款后由服务端签发。</view>
 
     <view class="orders-tabs">
       <button
@@ -79,6 +78,8 @@ function goDetails(order) {
         hover-class="orders-button-pressed" @tap="selectCategory(category.value)"
       >{{ category.label }}</button>
     </view>
+
+    <view v-if="state.exampleMode" class="orders-example-note">示例预览 · 非真实购买记录，示例票券号不能用于前台核销。真实票券需付款后由服务端签发。</view>
 
     <view v-if="state.guest" class="orders-empty">
       <text class="orders-empty-title sn-serif">登录后查看订单</text>
@@ -119,11 +120,11 @@ function goDetails(order) {
               <text class="order-amount-label">{{ item.amountLabel }}</text>
               <text class="order-price">{{ item.amount === '—' ? '金额待确认' : '¥' + item.amount }}</text>
             </view>
-            <button class="order-detail-button" hover-class="orders-button-pressed" @tap="goDetails(item)">
-              查看详情
-            </button>
+            <view class="order-actions">
+              <button v-if="item.canRefund" class="order-refund-button" @tap="openRefund(item.order_no)">申请退款</button>
+              <button class="order-detail-button" hover-class="orders-button-pressed" @tap="goDetails(item)">查看详情</button>
+            </view>
           </view>
-          <button v-if="item.canRefund" class="order-refund-button" @tap="openRefund(item.order_no)">申请退款</button>
         </view>
       </view>
       <view v-if="refundTarget === item.order_no && item.canRefund" class="order-refund-form">

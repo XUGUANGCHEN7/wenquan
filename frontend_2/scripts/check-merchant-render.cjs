@@ -10,7 +10,8 @@ const info = { platform: "devtools", language: "zh_CN", SDKVersion: "3.18.0", sy
 const wx = new Proxy({
   getSystemInfoSync: () => info, getDeviceInfo: () => info,
   getWindowInfo: () => info, getAppBaseInfo: () => info,
-  getStorageSync: () => "", setStorageSync() {}, canIUse: () => true,
+  getStorageSync: key => key === "dining_location" ? { scene: "PUBLIC_RESTAURANT" } : "",
+  setStorageSync() {}, canIUse: () => true,
 }, { get: (target, key) => target[key] || (() => {}) })
 const context = vm.createContext({ wx, console, setTimeout, clearTimeout, setInterval, clearInterval,
   getApp: () => ({ globalData: {} }), getCurrentPages: () => [],

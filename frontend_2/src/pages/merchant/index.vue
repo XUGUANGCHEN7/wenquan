@@ -7,7 +7,6 @@ import {
   menuImage,
   merchantCover,
   merchantDescription,
-  merchantMeta,
 } from "../../utils/presentation"
 import {
   useMerchantCart,
@@ -15,7 +14,9 @@ import {
   setItemQuantity,
   clearCart,
 } from "../../utils/dining-cart-state"
-import { loadLocation } from "../../utils/dining-store"
+import {
+  diningLocation, isPublicRestaurant, loadLocation, refreshDiningLocation, ROOM_ORDERING_HINT,
+} from "../../utils/dining-store"
 import LocationBar from "../../components/location-bar.vue"
 
 const merchantId = ref("")
@@ -23,6 +24,7 @@ const { cartCount, cartTotalCents, quantityOf } = useMerchantCart(merchantId)
 const merchant = ref(null)
 const menuItems = ref([])
 const loading = ref(true)
+const checkingLocation = ref(true)
 const error = ref("")
 const activeCategory = ref("人气推荐")
 
@@ -40,24 +42,22 @@ const visibleItems = computed(() => (
     : menuItems.value.filter((item) => item.category === activeCategory.value)
 ))
 
-const coverImage = computed(() => (
-  merchant.value ? merchantCover(merchant.value, menuItems.value) : "/static/images/merchant-cover.png"
-))
+const coverImage = computed(() => merchantCover(merchant.value, menuItems.value))
 const description = computed(() => (
   merchant.value ? merchantDescription(merchant.value, menuItems.value) : "现点现做 · 以商家接单为准"
 ))
-const meta = computed(() => (
-  merchant.value ? merchantMeta(merchant.value, menuItems.value) : "商家接单后制作 · 免配送费"
-))
-
 const cartTotal = computed(() => formatMoney(cartTotalCents.value))
-const showCartBar = computed(() => cartCount.value > 0)
+const canOrder = computed(() => !checkingLocation.value && (isPublicRestaurant.value || diningLocation.canOrder))
+const showCartBar = computed(() => canOrder.value && cartCount.value > 0)
 
-onLoad((options) => {
+onLoad(async (options) => {
   loadLocation()
   loadCart()
   merchantId.value = String(options?.merchant_id || "")
-  loadMerchant()
+  await Promise.all([
+    loadMerchant(),
+    refreshDiningLocation().finally(() => { checkingLocation.value = false }),
+  ])
 })
 
 function asArray(value) {
@@ -93,7 +93,8 @@ async function loadMerchant() {
   }
 }
 
-function changeQuantity(item, delta) {
+async function changeQuantity(item, delta) {
+  if (delta > 0 && !await checkOrderLocation()) return
   const next = Math.max(0, quantityOf(item.id) + delta)
   applyQuantity(item, next)
 }
@@ -102,23 +103,32 @@ function applyQuantity(item, next) {
   setItemQuantity(item, merchant.value, next)
 }
 
-function goCheckout() {
-  if (!showCartBar.value) return
+async function checkOrderLocation() {
+  if (await refreshDiningLocation()) return true
+  uni.showToast({ title: diningLocation.message || ROOM_ORDERING_HINT, icon: "none" })
+  return false
+}
+
+async function goCheckout() {
+  if (cartCount.value === 0 || !await checkOrderLocation()) return
   uni.navigateTo({ url: `/pages/checkout/index?merchant_id=${encodeURIComponent(merchantId.value)}` })
+}
+
+function goBack() {
+  uni.navigateBack({ fail: () => uni.switchTab({ url: "/pages/room/index" }) })
 }
 
 function clearCartAndBack() {
   clearCart(merchantId.value)
-  uni.navigateBack({ fail: () => uni.switchTab({ url: "/pages/room/index" }) })
+  goBack()
 }
 </script>
 
 <template>
-  <view class="page merchant-page">
+  <view :class="['page', 'dining-garden', 'merchant-page', { 'merchant-page--with-cart': showCartBar && !error }]">
+    <location-bar compact header-title="商家详情" show-back @back="goBack" />
     <view class="merchant-shell">
-      <location-bar />
-
-      <view v-if="loading" class="page-loading">
+      <view v-if="loading || checkingLocation" class="page-loading">
         <wd-loading text="正在读取菜单…" />
       </view>
 
@@ -148,13 +158,19 @@ function clearCartAndBack() {
             <view class="merchant-copy">
               <text class="merchant-name">{{ merchant.name }}</text>
               <text class="merchant-desc">{{ description }}</text>
-              <text class="merchant-meta">{{ meta }}</text>
             </view>
           </view>
 
-          <view class="merchant-notice">公告：温泉后宜清淡，过敏食材请提前告知商家。</view>
+          <view class="merchant-notice">
+            <text class="merchant-notice-label">公告</text>
+            <text>温泉后宜清淡，过敏食材请提前告知商家。</text>
+          </view>
 
-          <view class="menu-layout">
+          <text class="menu-heading">点餐菜单</text>
+          <view v-if="!canOrder" class="merchant-notice">
+            <text>{{ ROOM_ORDERING_HINT }}</text>
+          </view>
+          <view v-else class="menu-layout">
             <scroll-view class="category-rail" scroll-y>
               <view
                 v-for="category in categories"
@@ -173,7 +189,6 @@ function clearCartAndBack() {
                   <image class="product-image" :src="item.image" mode="aspectFill" />
                   <view class="product-info">
                     <text class="product-name">{{ item.name }}</text>
-                    <text class="product-desc">{{ item.description || "现点现做" }}</text>
                     <view class="product-bottom">
                       <text class="product-price">¥{{ item.price }}</text>
                       <text v-if="item.soldOut" class="soldout-tag">售罄</text>
@@ -204,12 +219,14 @@ function clearCartAndBack() {
     <view v-if="showCartBar && !error" class="cart-bar">
       <view class="cart-left">
         <view class="cart-icon-wrap">
-          <image class="cart-icon" src="/static/images/cart-white.png" mode="aspectFit" />
-          <view class="cart-badge">{{ cartCount }}</view>
+          <view class="cart-icon" aria-hidden="true">
+            <view class="cart-icon-handle" />
+            <view class="cart-icon-basket" />
+          </view>
         </view>
         <view class="cart-total">
           <text class="cart-amount">¥{{ cartTotal }}</text>
-          <text class="cart-sub">已选 {{ cartCount }} 件 · 免配送费</text>
+          <text class="cart-sub">已选 {{ cartCount }} 件，免配送费</text>
         </view>
       </view>
       <wd-button type="primary" round custom-class="cart-checkout" @click="goCheckout">去结算</wd-button>

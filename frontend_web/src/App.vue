@@ -4,7 +4,7 @@ import { useRoute, useRouter } from "vue-router"
 import { useAuthStore } from "./stores/auth"
 import { canAccess, type Role } from "./router/access"
 
-interface NavItem { path: string; label: string; mark: string; roles?: Role[] }
+interface NavItem { path: string; label: string; roles?: Role[] }
 interface NavGroup { label: string; items: NavItem[] }
 
 const auth = useAuthStore()
@@ -17,37 +17,37 @@ const groups: NavGroup[] = [
   {
     label: "前台核验",
     items: [
-      { path: "/", label: "运营总览", mark: "总" },
-      { path: "/tickets", label: "票券核验", mark: "票", roles: ["frontdesk", "admin"] },
-      { path: "/rooms", label: "私汤核验", mark: "汤", roles: ["frontdesk", "admin"] },
+      { path: "/", label: "运营总览" },
+      { path: "/tickets", label: "  票券核验", roles: ["frontdesk", "admin"] },
+      { path: "/rooms", label: "私汤核验", roles: ["frontdesk", "admin"] },
     ],
   },
   {
     label: "商家管理",
     items: [
-      { path: "/merchants", label: "商家商品", mark: "商", roles: ["admin"] },
-      { path: "/dining", label: "接单出餐", mark: "餐", roles: ["merchant", "frontdesk", "admin"] },
+      { path: "/merchants", label: "商家商品", roles: ["admin"] },
+      { path: "/dining", label: "接单出餐", roles: ["merchant", "frontdesk", "admin"] },
     ],
   },
   {
     label: "财务管理",
     items: [
-      { path: "/wallet", label: "会员账本", mark: "账", roles: ["finance", "admin"] },
-      { path: "/reports", label: "财务汇总", mark: "汇", roles: ["finance", "admin"] },
+      { path: "/wallet", label: "会员账本", roles: ["finance", "admin"] },
+      { path: "/reports", label: "财务汇总", roles: ["finance", "admin"] },
     ],
   },
   {
     label: "规则配置",
     items: [
-      { path: "/settings", label: "价格配置", mark: "价", roles: ["admin"] },
-      { path: "/recharge-activities", label: "充值活动", mark: "充", roles: ["admin"] },
+      { path: "/settings", label: "价格配置", roles: ["admin"] },
+      { path: "/recharge-activities", label: "充值活动", roles: ["admin"] },
     ],
   },
   {
     label: "运营辅助",
     items: [
-      { path: "/access", label: "手牌柜位", mark: "牌", roles: ["frontdesk", "admin"] },
-      { path: "/exceptions", label: "异常看板", mark: "异", roles: ["frontdesk", "finance", "admin"] },
+      { path: "/access", label: "手牌柜位", roles: ["frontdesk", "admin"] },
+      { path: "/exceptions", label: "异常看板", roles: ["frontdesk", "finance", "admin"] },
     ],
   },
 ]
@@ -70,7 +70,7 @@ function logout() {
         <template v-for="group in navigation" :key="group.label">
           <p class="nav-group">{{ group.label }}</p>
           <RouterLink v-for="item in group.items" :key="item.path" :to="item.path" class="nav-link">
-            <span class="nav-mark">{{ item.mark }}</span>{{ item.label }}
+            {{ item.label }}
           </RouterLink>
         </template>
       </nav>

@@ -11,9 +11,12 @@ import { createTicketVerification, type BatchResult, type TicketOrderLookup } fr
 const lockers = ref<AccessOverview["lockers"]>([])
 const lockerError = ref("")
 const lockerLoading = ref(false)
+const freeLockers = computed(() => lockers.value.filter(locker =>
+  locker.status === "FREE" && !locker.manual_use_id && (locker.zone === "MALE" || locker.zone === "FEMALE"),
+).sort((a, b) => a.number.localeCompare(b.number, "zh-CN", { numeric: true })))
 const lockerGroups = computed(() => [
   { zone: "MALE", label: "男柜区" }, { zone: "FEMALE", label: "女柜区" },
-].map(group => ({ ...group, freeCount: lockers.value.filter(locker => locker.status === "FREE" && locker.zone === group.zone).length })))
+].map(group => ({ ...group, freeCount: freeLockers.value.filter(locker => locker.zone === group.zone).length })))
 async function loadLockers() {
   lockerLoading.value = true
   try { lockers.value = (await api.get<AccessOverview>("/operations/access/overview")).lockers; lockerError.value = "" }
@@ -33,16 +36,31 @@ const { state, eligibleTickets, selectedTickets, canSubmit } = model
 const allSelected = computed(() => eligibleTickets.value.length > 0 && selectedTickets.value.length === eligibleTickets.value.length)
 const selectedAmount = computed(() => selectedTickets.value.reduce((sum, ticket) => sum + ticket.price_cents, 0))
 const canOperate = computed(() => auth.role === "frontdesk" || auth.role === "admin")
-const zoneShortages = computed(() => lockerGroups.value.filter(group => selectedTickets.value.filter(ticket => state.lockerZones[ticket.ticket_no] === group.zone).length > group.freeCount))
+const isAutomatic = computed(() => state.allocationMode === "auto")
+const zoneShortages = computed(() => isAutomatic.value ? lockerGroups.value.filter(group =>
+  selectedTickets.value.filter(ticket => state.lockerZones[ticket.ticket_no] === group.zone).length > group.freeCount,
+) : [])
+const manualLockerError = computed(() => {
+  if (isAutomatic.value) return ""
+  if (selectedTickets.value.length > freeLockers.value.length) return "空闲柜位不足，整批暂不核销。"
+  const availableIds = new Set(freeLockers.value.map(locker => locker.id))
+  return selectedTickets.value.some(({ ticket_no }) => state.lockerAssignments[ticket_no] && !availableIds.has(state.lockerAssignments[ticket_no]))
+    ? "所选柜位已不可用，请重新选择。" : ""
+})
+function lockerOptions(ticketNo: string, zone: string) {
+  const taken = new Set(selectedTickets.value.filter(ticket => ticket.ticket_no !== ticketNo)
+    .map(ticket => state.lockerAssignments[ticket.ticket_no]))
+  return freeLockers.value.filter(locker => locker.zone === zone && !taken.has(locker.id))
+}
 onBeforeUnmount(model.dispose)
 function statusLabel(status: string) { return ({ UNUSED: "待使用", USED: "已核销", VOID: "已失效", REFUNDED: "已退款" } as Record<string, string>)[status] || status }
 </script>
 
 <template>
-  <PageHeader eyebrow="TICKET ADMISSION" title="票券核验" description="输入票券号或订单号，核对订单并逐票选择柜区后，统一确认核销。" />
+  <PageHeader eyebrow="TICKET ADMISSION" title="票券核验" description="输入票券号或订单号，核对订单并为勾选的票券分配柜位后统一核销。" />
   <div class="ticket-verification-page">
     <section class="panel ticket-verification-panel" aria-label="票券订单核验">
-      <div class="panel-head"><h2>票券订单核验</h2><span>查询订单后勾选票券并自动分柜</span></div>
+      <div class="panel-head"><h2>票券订单核验</h2><span>查询订单后勾选票券并分柜</span></div>
       <form class="ticket-order-lookup" @submit.prevent="model.lookup">
         <label>票券号 / 订单号 / 扫码内容
           <input v-model="state.code" :disabled="state.busy || state.lookupBusy" autocomplete="off" autofocus placeholder="输入票券号，或用扫码枪扫描" />
@@ -73,27 +91,45 @@ function statusLabel(status: string) { return ({ UNUSED: "待使用", USED: "已
             <p v-if="state.order.refund_application?.status === 'PENDING'" class="form-error order-warning">退款审核中，当前订单禁止勾选核销。</p>
             <RouterLink v-if="state.order.order_type === 'PRIVATE' && canOperate" class="button secondary private-order-link" :to="{ path: '/rooms', query: { code: state.order.order_no } }">查看私汤票券并确认核验</RouterLink>
           </section>
-          <section class="ticket-selection" aria-label="勾选票券与选择柜区">
-            <div class="ticket-selection-heading"><h3>勾选票券与选择柜区</h3><span class="muted">{{ eligibleTickets.length }} 张可选</span></div>
+          <section class="ticket-selection" aria-labelledby="ticket-selection-title">
+            <div class="ticket-selection-heading"><h3 id="ticket-selection-title">{{ isAutomatic ? '勾选票券与选择柜区' : '勾选票券与选择柜位' }}</h3><span class="muted">{{ eligibleTickets.length }} 张可选</span></div>
             <template v-if="state.order.order_type === 'TICKET'">
-              <div class="locker-availability"><span class="hint">{{ lockerLoading ? '正在读取空闲柜位…' : lockerGroups.map(group => `${group.label}空闲 ${group.freeCount} 个`).join(' · ') }}</span><button type="button" class="button secondary compact" :disabled="state.busy || state.lookupBusy || lockerLoading" @click="loadLockers">{{ lockerLoading ? '读取中…' : '刷新柜位' }}</button></div>
+              <div class="locker-availability">
+                <span class="hint">{{ lockerLoading ? '正在读取空闲柜位…' : lockerGroups.map(group => `${group.label}空闲 ${group.freeCount} 个`).join(' · ') }}</span>
+                <div class="locker-actions">
+                  <button type="button" class="button secondary compact" :disabled="state.busy || state.lookupBusy || lockerLoading" @click="loadLockers">{{ lockerLoading ? '读取中…' : '刷新柜位' }}</button>
+                  <div class="allocation-mode" role="group" aria-label="分柜方式">
+                    <button type="button" :aria-pressed="!isAutomatic" :disabled="state.busy || state.lookupBusy" @click="model.setAllocationMode('manual')">手动选柜</button>
+                    <button type="button" :aria-pressed="isAutomatic" :disabled="state.busy || state.lookupBusy" @click="model.setAllocationMode('auto')">自动分柜</button>
+                  </div>
+                </div>
+              </div>
               <div class="ticket-table-wrap"><table class="ticket-table">
-                <thead><tr><th class="ticket-check-column"><input type="checkbox" aria-label="全选可核销票券" :checked="allSelected" :indeterminate="selectedTickets.length > 0 && !allSelected" :disabled="!canOperate || state.busy || eligibleTickets.length === 0" @change="model.selectAll(($event.target as HTMLInputElement).checked)" /></th><th>票券号 / 类型</th><th>价格</th><th>状态</th><th>本次柜区</th></tr></thead>
+                <thead><tr><th class="ticket-check-column"><input type="checkbox" aria-label="全选可核销票券" :checked="allSelected" :indeterminate="selectedTickets.length > 0 && !allSelected" :disabled="!canOperate || state.busy || eligibleTickets.length === 0" @change="model.selectAll(($event.target as HTMLInputElement).checked)" /></th><th>票券号 / 类型</th><th>价格</th><th>状态</th><th>{{ isAutomatic ? '本次柜区' : '本次柜位' }}</th></tr></thead>
                 <tbody><tr v-for="ticket in state.order.tickets ?? []" :key="ticket.ticket_no">
                   <td><input v-model="state.selected" type="checkbox" :value="ticket.ticket_no" :aria-label="'选择票券 ' + ticket.ticket_no" :disabled="!canOperate || state.busy || !ticket.can_admit || ticket.status !== 'UNUSED' || state.order.status !== 'PAID' || state.order.refund_application?.status === 'PENDING'" /></td>
                   <td><span class="mono ticket-number">{{ ticket.ticket_no }}</span><span class="ticket-category">{{ ticket.category === 'ADULT' ? '成人票' : ticket.category === 'CHILD' ? '儿童票' : ticket.category }}</span></td>
                   <td>¥{{ formatMoney(ticket.price_cents) }}</td>
                   <td><span class="ticket-status" :data-status="ticket.status">{{ statusLabel(ticket.status) }}</span></td>
-                  <td><select v-model="state.lockerZones[ticket.ticket_no]" :aria-label="'为票券 ' + ticket.ticket_no + ' 选择柜区'" :disabled="!canOperate || state.busy || lockerLoading || state.lookupBusy || !selectedTickets.some(selected => selected.ticket_no === ticket.ticket_no)">
-                    <option value="">选择柜区</option>
-                    <option v-for="group in lockerGroups" :key="group.zone" :value="group.zone">{{ group.label }}</option>
-                  </select></td>
+                  <td>
+                    <select v-if="isAutomatic" :value="state.lockerZones[ticket.ticket_no] || ''" :aria-label="'为票券 ' + ticket.ticket_no + ' 选择柜区'" :disabled="!canOperate || state.busy || lockerLoading || state.lookupBusy || !state.selected.includes(ticket.ticket_no)" @change="state.lockerZones[ticket.ticket_no] = ($event.target as HTMLSelectElement).value">
+                      <option value="">选择柜区</option>
+                      <option v-for="group in lockerGroups" :key="group.zone" :value="group.zone">{{ group.label }}</option>
+                    </select>
+                    <select v-else :value="state.lockerAssignments[ticket.ticket_no] || ''" :aria-label="'为票券 ' + ticket.ticket_no + ' 选择柜位'" :disabled="!canOperate || state.busy || lockerLoading || state.lookupBusy || !state.selected.includes(ticket.ticket_no)" @change="state.lockerAssignments[ticket.ticket_no] = ($event.target as HTMLSelectElement).value">
+                      <option value="">选择柜位</option>
+                      <optgroup v-for="group in lockerGroups" :key="group.zone" :label="group.label">
+                        <option v-for="locker in lockerOptions(ticket.ticket_no, group.zone)" :key="locker.id" :value="locker.id">{{ locker.number }} 号柜</option>
+                      </optgroup>
+                    </select>
+                  </td>
                 </tr></tbody>
               </table></div>
               <p v-if="!state.order.tickets?.length" class="hint">该订单暂无票券，请核对支付及出票状态。</p>
-              <p class="hint allocation-note">勾选后为每张票选择柜区。确认核销时，各柜区从上次分配的柜号之后按编号顺序分配空闲柜，末尾后从头继续，成功后显示实际柜号。</p>
+              <p class="hint allocation-note">{{ isAutomatic ? '为每张勾选的票选择柜区。系统从该柜区上次分配的柜号之后顺序查找空闲柜，末尾后从头继续。' : '为每张勾选的票选择一个空闲柜位，同一柜位只能选一次。' }}</p>
               <p v-if="lockerError" class="form-error" role="alert">{{ lockerError }}</p>
               <p v-else-if="!lockerLoading && zoneShortages.length" class="form-error">{{ zoneShortages.map(group => group.label).join('、') }}空闲柜位不足，请调整柜区或等待柜位释放，整批暂不核销。</p>
+              <p v-else-if="!lockerLoading && manualLockerError" class="form-error">{{ manualLockerError }}</p>
               <p v-else-if="!lockerLoading && lockerGroups.every(group => !group.freeCount)" class="hint">当前没有空闲柜位，可到手牌柜位页面查看状态。</p>
             </template>
             <p v-else class="hint">该订单不是公共票订单，私汤订单请到私汤核验页面处理。</p>
@@ -103,7 +139,7 @@ function statusLabel(status: string) { return ({ UNUSED: "待使用", USED: "已
           <label class="verification-reason">核验原因 / 记录<textarea v-model="state.reason" :disabled="state.busy" rows="2" maxlength="500" /></label>
           <div class="batch-summary">
             <div><strong>已选 {{ selectedTickets.length }} 张 · 票面金额 ¥{{ formatMoney(selectedAmount) }}</strong><p class="hint">只核销已勾选票券。任意一张状态不符，整批不核销；已核销票券不能再次选择。</p><p v-if="!canOperate" class="hint">当前账号仅可查询，前台或管理员账号才可核销。</p></div>
-            <button type="button" class="button primary" :disabled="!canOperate || !canSubmit || lockerLoading || !!lockerError || zoneShortages.length > 0" @click="model.admit">{{ state.busy ? "正在核销并自动分柜…" : `确认核销并自动分柜 ${selectedTickets.length} 张` }}</button>
+            <button type="button" class="button primary" :disabled="!canOperate || !canSubmit || lockerLoading || !!lockerError || zoneShortages.length > 0 || !!manualLockerError" @click="model.admit">{{ state.busy ? '正在核销并分柜…' : `确认核销并${isAutomatic ? '自动分柜' : '分配所选柜位'} ${selectedTickets.length} 张` }}</button>
           </div>
         </footer>
       </template>
@@ -146,6 +182,12 @@ function statusLabel(status: string) { return ({ UNUSED: "待使用", USED: "已
 .ticket-selection { padding-left: var(--space-6); border-left: 1px solid var(--line); }
 .locker-availability { margin: var(--space-4) 0; }
 .locker-availability .hint { margin: 0; }
+.locker-actions { margin-inline-start: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.allocation-mode { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); }
+.allocation-mode button { min-height: 27px; padding: var(--space-1) var(--space-3); border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.allocation-mode button[aria-pressed="true"] { border-color: var(--line); background: var(--surface); color: var(--green-dark); font-weight: 650; }
+.allocation-mode button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.allocation-mode button:disabled { cursor: not-allowed; opacity: .6; }
 .ticket-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .ticket-table th, .ticket-table td { padding: var(--space-4) var(--space-2); overflow-wrap: anywhere; vertical-align: middle; }
 .ticket-table .ticket-check-column { width: 30px; }

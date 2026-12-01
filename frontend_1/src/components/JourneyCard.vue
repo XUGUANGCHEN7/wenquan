@@ -19,7 +19,7 @@ const emit = defineEmits(["select"])
 <style scoped>
 .journey-card {
   min-width: 0;
-  padding: 8rpx 12rpx 20rpx;
+  padding: 0 8rpx 14rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -32,21 +32,21 @@ const emit = defineEmits(["select"])
 
 .journey-image {
   display: block;
-  width: 220rpx;
+  width: 225rpx;
   max-width: 100%;
-  height: 220rpx;
+  height: 212rpx;
 }
 
 .journey-title {
-  margin-top: 8rpx;
-  color: var(--sn-ink);
-  font-size: 34rpx;
+  margin-top: 2rpx;
+  color: var(--sn-green-deep);
+  font-size: 36rpx;
   font-weight: 600;
   line-height: 1.4;
 }
 
 .journey-desc {
-  margin-top: 10rpx;
+  margin-top: 6rpx;
   color: var(--sn-muted);
   font-size: 21rpx;
   line-height: 1.6;

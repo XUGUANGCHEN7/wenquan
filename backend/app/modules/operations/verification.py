@@ -160,12 +160,11 @@ def admit_batch(payload: BatchVerificationRequest, auth: DeskAuth, session: Sess
         raise ApiError(409, "TICKET_NOT_ADMITTABLE", "部分票券已核销或失效，请刷新重选；整批未核销")
     try:
         from app.modules.access.manual_lockers import assign_lockers, assign_lockers_by_zone
-        allocations = {}
         assignments = payload.locker_assignments
         if payload.locker_zones:
             assignments, allocations = assign_lockers_by_zone(session, payload.locker_zones, tickets, auth.role, payload.request_id)
         else:
-            assign_lockers(session, assignments, tickets, auth.role, payload.request_id)
+            allocations = assign_lockers(session, assignments, tickets, auth.role, payload.request_id)
         admissions = []
         for ticket_no in selected:
             item_id = sha256(f"bulk:{payload.request_id}:{ticket_no}".encode()).hexdigest()
@@ -181,6 +180,7 @@ def admit_batch(payload: BatchVerificationRequest, auth: DeskAuth, session: Sess
         result["locker_assignments"] = assignments
         if payload.locker_zones:
             result["locker_zones"] = payload.locker_zones
+        if allocations:
             result["locker_allocations"] = allocations
         session.add(AdmissionBatch(request_id=payload.request_id, order_id=order_id,
                                    ticket_nos=selected, result=result))

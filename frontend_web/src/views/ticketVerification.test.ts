@@ -112,7 +112,7 @@ it("changes the request key when a zone is changed after an uncertain response",
   const requests: { key: string; zone: string }[] = []
   let sequence = 0
   const model = createTicketVerification({ lookup: async () => order, admit: async payload => {
-    requests.push({ key: payload.request_id, zone: payload.locker_zones.TC1 })
+    requests.push({ key: payload.request_id, zone: payload.locker_zones?.TC1 ?? "" })
     throw new Error("网络超时")
   } }, () => `zone-request-${++sequence}`)
   model.state.code = "TC1"; await model.lookup(); model.state.selected = ["TC1"]
@@ -123,5 +123,36 @@ it("changes the request key when a zone is changed after an uncertain response",
     { key: "zone-request-2", zone: "FEMALE" },
     { key: "zone-request-2", zone: "FEMALE" },
   ])
+  model.dispose()
+})
+
+it("defaults to auto and submits distinct manual lockers for every selected ticket", async () => {
+  const requests: unknown[] = []
+  const model = createTicketVerification({
+    lookup: async () => order,
+    admit: async payload => {
+      requests.push(payload)
+      return { order_no: "ORDER1", admitted_count: 2, remaining_tickets: 0, admitted_at: "", admissions: [] }
+    },
+  }, () => "manual-request")
+  expect(model.state.allocationMode).toBe("auto")
+  model.state.code = "ORDER1"
+  await model.lookup()
+  model.selectAll(true)
+  model.state.lockerZones = { TC1: "MALE", TC2: "FEMALE" }
+  model.setAllocationMode("manual")
+  expect(model.state.selected).toEqual(["TC1", "TC2"])
+  expect(model.state.lockerZones).toEqual({})
+  model.state.lockerAssignments = { TC1: "locker-a" }
+  expect(model.canSubmit.value).toBe(false)
+  model.state.lockerAssignments.TC2 = "locker-a"
+  expect(model.canSubmit.value).toBe(false)
+  model.state.lockerAssignments.TC2 = "locker-b"
+  expect(model.canSubmit.value).toBe(true)
+  await model.admit()
+  expect(requests).toHaveLength(1)
+  expect(requests[0]).toMatchObject({ locker_assignments: { TC1: "locker-a", TC2: "locker-b" } })
+  expect(requests[0]).not.toHaveProperty("locker_zones")
+  expect(model.state.lockerAssignments).toEqual({})
   model.dispose()
 })

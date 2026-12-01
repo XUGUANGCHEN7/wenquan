@@ -52,7 +52,7 @@ async function logout() {
       <text v-if="loading" class="service-copy">正在加载会员资料…</text>
       <view v-else-if="error"><text class="service-error">{{ error }}</text><button @tap="loadProfile">重新加载</button></view>
       <template v-else-if="section === 'profile'">
-        <view class="info-row"><text>会员ID</text><view class="member-number-value"><text>{{ profile?.member_no || '暂未获取' }}</text><button v-if="profile?.member_no" class="copy-number" @tap="copyMemberNo">复制</button></view></view>
+        <view class="info-row"><text>会员号</text><view class="member-number-value"><text>{{ profile?.member_no || '暂未获取' }}</text><button v-if="profile?.member_no" class="copy-number" @tap="copyMemberNo">复制</button></view></view>
         <view class="info-row"><text>昵称</text><text>{{ profile?.nickname || '未设置' }}</text></view>
         <view class="info-row"><text>手机号</text><text>{{ profile?.phone_masked || '未提供' }}</text></view>
         <view class="info-row"><text>会员身份</text><text>会员</text></view>

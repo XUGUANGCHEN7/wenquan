@@ -81,9 +81,7 @@ function onChange(event) {
   right: 0;
   bottom: 0;
   left: 0;
-  background:
-    linear-gradient(180deg, rgba(11, 35, 30, 0.54) 0%, rgba(11, 35, 30, 0.02) 38%),
-    linear-gradient(0deg, rgba(11, 35, 30, 0.82) 0%, rgba(11, 35, 30, 0.08) 66%);
+  background: linear-gradient(180deg, rgba(23, 63, 57, 0.42), transparent 25%, transparent 66%, rgba(23, 63, 57, 0.58));
 }
 
 .hero-fade {
@@ -91,16 +89,10 @@ function onChange(event) {
   right: 0;
   bottom: 0;
   left: 0;
-  height: 120rpx;
+  height: 86rpx;
   z-index: 2;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgba(248, 246, 241, 0) 0%,
-    rgba(248, 246, 241, 0.45) 38%,
-    rgba(248, 246, 241, 0.92) 68%,
-    #f8f6f1 100%
-  );
+  background: linear-gradient(180deg, rgba(244, 240, 231, 0), #f4f0e7);
 }
 
 .hero-nav {
@@ -184,9 +176,9 @@ function onChange(event) {
 
 .hero-bottom {
   position: absolute;
-  left: 38rpx;
+  left: 56rpx;
   right: 38rpx;
-  bottom: 96rpx;
+  bottom: 77rpx;
   z-index: 4;
   display: flex;
   align-items: center;

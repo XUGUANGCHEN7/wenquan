@@ -13,34 +13,25 @@ const emit = defineEmits(["action"])
       <text class="guide-subtitle">立即加入，享受专属温泉礼遇</text>
     </view>
 
-    <view class="guide-action">
-      <template v-if="profile">
-        <wd-button size="small" round variant="soft" custom-class="guide-button" @click="emit('action')">
-          会员中心
-        </wd-button>
-      </template>
-      <template v-else>
-        <wd-button size="small" round variant="soft" custom-class="guide-button" @click="emit('action')">
-          成为会员
-        </wd-button>
-      </template>
-    </view>
+    <button class="guide-button" hover-class="guide-button--pressed" @tap="emit('action')">
+      {{ profile ? '会员中心' : '成为会员' }}
+    </button>
   </view>
 </template>
 
 <style scoped>
 .member-guide {
   margin-bottom: 24rpx;
-  padding: 26rpx 26rpx 24rpx;
+  padding: 23rpx 25rpx;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20rpx;
+  gap: 16rpx;
   overflow: hidden;
-  border: 1rpx solid #eadfcd;
-  border-radius: 28rpx;
-  background: linear-gradient(120deg, #fffdf8 0%, #f5ecd9 100%);
-  box-shadow: var(--sn-shadow-soft);
+  border: 1px solid #e8dcc4;
+  border-radius: 25rpx;
+  background: linear-gradient(115deg, #fffaf0, #f3e9d5);
+  box-shadow: none;
 }
 
 .guide-copy {
@@ -54,7 +45,7 @@ const emit = defineEmits(["action"])
 
 .guide-title {
   color: var(--sn-ink);
-  font-size: 30rpx;
+  font-size: 31rpx;
   font-weight: 600;
   line-height: 1.35;
 }
@@ -66,32 +57,21 @@ const emit = defineEmits(["action"])
   line-height: 1.5;
 }
 
-.guide-action {
+.guide-button {
   flex: none;
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 5rpx;
-  max-width: 230rpx;
+  align-items: center;
+  min-height: 60rpx;
+  margin: 0;
+  padding: 0 23rpx;
+  border-radius: 30rpx;
+  color: #fff;
+  background: var(--sn-green);
+  font-size: 23rpx;
+  font-weight: 600;
 }
 
-:deep(.guide-button.wd-button) {
-  margin-top: 5rpx;
-  min-height: 56rpx;
-  padding: 0 18rpx;
-  color: #ffffff !important;
-  background: #0f8a63 !important;
-  font-size: 21rpx;
-  font-weight: 700 !important;
-  white-space: nowrap;
-}
-
-:deep(.guide-button.wd-button.wd-button--active) {
-  background: #0b6f50 !important;
-}
-
-:deep(.guide-button .wd-button__text) {
-  color: #ffffff !important;
-  font-weight: 700 !important;
+.guide-button--pressed {
+  background: var(--sn-green-deep);
 }
 </style>

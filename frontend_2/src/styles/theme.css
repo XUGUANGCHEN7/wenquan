@@ -56,6 +56,22 @@ button[disabled] { opacity: 0.5; }
   background: var(--sn-paper);
 }
 
+.dining-garden {
+  --sn-paper: #f7f3e5;
+  --sn-green-deep: #163c32;
+  --sn-green-soft: #e4ead7;
+  --sn-muted: #58695c;
+  --sn-line: #cfd2bf;
+  --sn-card-warm: #fdfbf3;
+  --garden-display: "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+  --garden-price: Georgia, serif;
+  --garden-gutter: 32rpx;
+  --garden-photo-radius: 6rpx;
+  --garden-error-bg: #faece4;
+  --garden-error-ink: #8b4d39;
+  background: var(--sn-paper);
+}
+
 .eyebrow {
   display: block;
   color: var(--sn-gold-ink);

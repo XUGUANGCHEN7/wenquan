@@ -16,6 +16,12 @@ interface PrivatePurchase { username: string; start_at: string; end_at: string; 
 interface PurchasePage { items: PrivatePurchase[]; total: number; page: number; page_size: number }
 
 const rooms = ref<RoomBoardItem[]>([])
+const editingCapacity = ref(false)
+const targetTotal = ref<number | "">("")
+const previousTotal = ref(0)
+const capacityBusy = ref(false)
+const capacityError = ref("")
+const capacityNotice = ref("")
 const loading = ref(true)
 const error = ref("")
 const notice = ref("")
@@ -72,6 +78,33 @@ async function finishUse(room: RoomBoardItem) {
     await api.post(`/operations/rooms/uses/${room.room_use_id}/finish`, { reason: "前台确认使用结束" })
     await load()
   } catch (cause) { error.value = cause instanceof Error ? cause.message : "操作失败" }
+}
+
+function editCapacity() {
+  previousTotal.value = rooms.value.length
+  targetTotal.value = previousTotal.value
+  capacityError.value = ""
+  capacityNotice.value = ""
+  editingCapacity.value = true
+}
+
+async function saveCapacity() {
+  const total = targetTotal.value
+  if (capacityBusy.value || typeof total !== "number" || !Number.isInteger(total) || total < 0 || total > 999) return
+  capacityBusy.value = true
+  capacityError.value = ""
+  try {
+    await api.put("/operations/rooms/capacity", { total, previous_total: previousTotal.value })
+    editingCapacity.value = false
+    capacityNotice.value = `已保存，私汤房共 ${total} 间。`
+    await load()
+    if (!selectedMaintenanceRoom.value) maintenanceRoom.value = ""
+    if (verification.eligible.value) await verification.refreshRooms()
+  } catch (cause) {
+    capacityError.value = cause instanceof Error ? cause.message : "房间数量保存失败"
+    await load()
+    previousTotal.value = rooms.value.length
+  } finally { capacityBusy.value = false }
 }
 
 async function setMaintenance(enabled: boolean) {
@@ -174,6 +207,20 @@ async function loadPurchases(page = purchasePage.value) {
       </div>
       <p v-else class="hint private-order-empty">{{ verification.state.lookupBusy ? '正在读取订单信息…' : '扫码或输入订单号查询，核对订单并选择房间后确认核销。' }}</p>
     </section>
+    <section class="panel room-capacity-panel" aria-label="私汤房态">
+      <div class="panel-head">
+        <h2>私汤房态 · 共 {{ rooms.length }} 间</h2>
+        <button v-if="auth.role === 'admin' && !editingCapacity" type="button" class="button secondary compact" @click="editCapacity">编辑房间数量</button>
+      </div>
+      <form v-if="editingCapacity && auth.role === 'admin'" class="capacity-form" @submit.prevent="saveCapacity">
+        <label>房间总数量<input v-model.number="targetTotal" type="number" min="0" max="999" step="1" required :disabled="capacityBusy" /></label>
+        <button class="button primary compact" :disabled="capacityBusy || targetTotal === previousTotal">{{ capacityBusy ? '正在保存…' : '保存数量' }}</button>
+        <button type="button" class="button secondary compact" :disabled="capacityBusy" @click="editingCapacity = false">取消</button>
+        <p v-if="typeof targetTotal === 'number' && targetTotal >= 0 && targetTotal < rooms.length" class="hint">将从最大房号开始移出 {{ rooms.length - targetTotal }} 间，保留历史记录。</p>
+        <p v-if="capacityError" class="form-error" role="alert">{{ capacityError }}</p>
+      </form>
+      <p v-if="capacityNotice" class="success-note" role="status">{{ capacityNotice }}</p>
+    </section>
     <div class="room-board">
       <article v-for="room in rooms" :key="room.id" class="room-tile" :data-status="room.status">
         <div class="room-tile-head"><strong>{{ room.number }}</strong><StatusBadge :status="room.status" /></div>
@@ -212,7 +259,11 @@ async function loadPurchases(page = purchasePage.value) {
 </template>
 
 <style scoped>
-.private-verification-panel, .room-maintenance-panel, .private-purchases-panel { margin: 0 var(--space-9) var(--space-6); min-width: 0; }
+.private-verification-panel, .room-maintenance-panel, .private-purchases-panel, .room-capacity-panel { margin: 0 var(--space-9) var(--space-6); min-width: 0; }
+.room-capacity-panel .panel-head { margin-bottom: 0; flex-wrap: wrap; }
+.capacity-form { display: flex; align-items: end; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-4); }
+.capacity-form label { display: grid; gap: var(--space-2); }
+.capacity-form p { flex-basis: 100%; margin: 0; }
 .private-verification-panel > .panel-head { flex-wrap: wrap; }
 .maintenance-actions, .purchase-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .purchase-pagination { justify-content: flex-end; margin-top: var(--space-4); color: var(--muted); font-size: 13px; }
@@ -252,7 +303,7 @@ async function loadPurchases(page = purchasePage.value) {
   .private-room-selection { padding: var(--space-6) 0 0; border-left: 0; border-top: 1px solid var(--line); }
 }
 @media (max-width: 700px) {
-  .private-verification-panel, .room-maintenance-panel, .private-purchases-panel { margin-inline: var(--space-5); }
+  .private-verification-panel, .room-maintenance-panel, .private-purchases-panel, .room-capacity-panel { margin-inline: var(--space-5); }
   .private-order-lookup { flex-wrap: wrap; }
   .private-order-lookup label { flex-basis: 100%; }
   .private-verification-footer > button { width: 100%; }

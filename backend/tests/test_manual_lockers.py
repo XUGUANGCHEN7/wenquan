@@ -13,6 +13,9 @@ def test_manual_lockers_expand_assign_with_ticket_and_finish(client, db, member_
              'locker_assignments':{tickets[0]['ticket_no']:lockers[0]['id']}}
     response=client.post('/api/v1/operations/tickets/admit-batch', headers=frontdesk_headers, json=payload)
     assert response.status_code == 200, response.text
+    assert response.json()['locker_allocations'] == {
+        tickets[0]['ticket_no']: {key: lockers[0][key] for key in ('id', 'number', 'zone')}
+    }
     overview=client.get('/api/v1/operations/access/overview',headers=frontdesk_headers).json()
     row=next(x for x in overview['lockers'] if x['id']==lockers[0]['id'])
     assert row['status']=='IN_USE' and row['ticket_no']==tickets[0]['ticket_no']
@@ -30,6 +33,7 @@ def test_manual_lockers_expand_assign_with_ticket_and_finish(client, db, member_
     assert next(x for x in rows if x['id']==lockers[0]['id'])['status']=='FREE'
     replay=client.post('/api/v1/operations/tickets/admit-batch',headers=frontdesk_headers,json=payload)
     assert replay.status_code==200
+    assert replay.json() == response.json()
     changed=client.post('/api/v1/operations/tickets/admit-batch',headers=frontdesk_headers,json={**payload,'locker_assignments':{tickets[0]['ticket_no']:lockers[1]['id']}})
     assert changed.status_code==409
 

@@ -15,7 +15,7 @@ import {
   diningLocation,
   isPublicRestaurant,
   loadLocation,
-  setPrivateRoom,
+  refreshDiningLocation,
 } from "../../utils/dining-store"
 import LocationBar from "../../components/location-bar.vue"
 
@@ -77,29 +77,9 @@ onLoad(async (options) => {
     loading.value = false
     return
   }
-  await Promise.all([refreshRoomContext(), loadBalance()])
+  await Promise.all([refreshDiningLocation(), loadBalance()])
   loading.value = false
 })
-
-async function refreshRoomContext() {
-  if (isPublicRestaurant.value || !diningLocation.roomCode) return
-  try {
-    const context = await request(`/dining/room-context/${diningLocation.roomCode}`, { auth: false })
-    setPrivateRoom({
-      roomCode: diningLocation.roomCode,
-      roomNumber: context.room_number,
-      canOrder: context.can_order,
-      message: context.message || "",
-    })
-  } catch (error) {
-    setPrivateRoom({
-      roomCode: diningLocation.roomCode,
-      roomNumber: diningLocation.roomNumber,
-      canOrder: false,
-      message: error.message || "房间状态读取失败",
-    })
-  }
-}
 
 async function loadBalance() {
   if (!memberLoggedIn.value) return
@@ -113,10 +93,6 @@ async function loadBalance() {
   } catch (error) {
     balanceError.value = error.message || "余额加载失败"
   }
-}
-
-async function handleLocationChange(payload) {
-  if (payload?.type === "room") await refreshRoomContext()
 }
 
 function selectPayment(method) {
@@ -214,7 +190,7 @@ async function submit() {
     </template>
 
     <template v-else>
-      <location-bar dark :detail="targetDetail" @change="handleLocationChange" />
+      <location-bar dark :detail="targetDetail" />
 
       <wd-notice-bar
         v-if="isPublicRestaurant"

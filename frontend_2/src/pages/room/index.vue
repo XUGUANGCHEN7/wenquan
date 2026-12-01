@@ -9,16 +9,19 @@ import {
   merchantCover,
   merchantDescription,
 } from "../../utils/presentation"
-import { loadLocation, diningLocation, setPrivateRoom } from "../../utils/dining-store"
+import {
+  loadLocation, diningLocation, isPublicRestaurant, setPrivateRoom,
+  refreshDiningLocation, ROOM_ORDERING_HINT,
+} from "../../utils/dining-store"
 import { loadCart, cartCountFor, cartSummaries, totalCartCount } from "../../utils/dining-cart-state"
 import LocationBar from "../../components/location-bar.vue"
 
 const loading = ref(true)
 const loadError = ref("")
-const rooms = ref([])
 const merchants = ref([])
 const menuItems = ref([])
 const keyword = ref("")
+let openingMerchant = false
 
 const merchantCards = computed(() => merchants.value.map((merchant) => ({
   ...merchant,
@@ -61,7 +64,6 @@ onLoad((options) => {
   loadCart()
   if (options?.scene || options?.q) {
     const code = parseRoomCode(options)
-    diningLocation.roomCode = code
     setPrivateRoom({ roomCode: code, roomNumber: "", canOrder: false })
   }
   loadHome()
@@ -78,17 +80,14 @@ function asArray(value) {
 async function loadHome() {
   loading.value = true
   loadError.value = ""
-  const [roomsResult, merchantsResult, menuResult] = await Promise.allSettled([
-    request("/dining/rooms", { auth: false }),
+  const [merchantsResult, menuResult] = await Promise.allSettled([
     request("/dining/merchants", { auth: false }),
     request("/dining/menu", { auth: false }),
   ])
   const errors = []
-  if (roomsResult.status === "rejected") errors.push(`房间：${roomsResult.reason?.message || "请求失败"}`)
   if (merchantsResult.status === "rejected") errors.push(`商家：${merchantsResult.reason?.message || "请求失败"}`)
   if (menuResult.status === "rejected") errors.push(`菜单：${menuResult.reason?.message || "请求失败"}`)
 
-  rooms.value = roomsResult.status === "fulfilled" ? asArray(roomsResult.value) : []
   merchants.value = merchantsResult.status === "fulfilled" ? asArray(merchantsResult.value) : []
   menuItems.value = menuResult.status === "fulfilled" ? asArray(menuResult.value).map((item) => ({
     ...item,
@@ -100,44 +99,22 @@ async function loadHome() {
 
   loadError.value = errors.length ? `${errors.join("；")}。请确认后端已启动并检查网络。` : ""
   if (errors.length) showError(new Error(errors[0]))
-  await refreshLocation()
+  await refreshDiningLocation()
   loading.value = false
 }
 
-async function refreshLocation() {
-  if (diningLocation.scene === "PUBLIC_RESTAURANT") return
-  const code = diningLocation.roomCode
-  if (!code) return
+async function goMerchant(merchantId) {
+  if (!merchantId || openingMerchant) return
+  openingMerchant = true
   try {
-    const context = await request(`/dining/room-context/${code}`, { auth: false })
-    setPrivateRoom({
-      roomCode: code,
-      roomNumber: context.room_number,
-      canOrder: context.can_order,
-      message: context.message || "",
-    })
-    rooms.value = rooms.value.map((room) => (
-      room.room_code === code
-        ? { ...room, room_number: context.room_number, can_order: context.can_order }
-        : room
-    ))
-  } catch (error) {
-    setPrivateRoom({
-      roomCode: code,
-      roomNumber: diningLocation.roomNumber,
-      canOrder: false,
-      message: error.message || "房间状态读取失败",
-    })
+    if (!await refreshDiningLocation()) {
+      uni.showToast({ title: diningLocation.message || ROOM_ORDERING_HINT, icon: "none" })
+      return
+    }
+    uni.navigateTo({ url: `/pages/merchant/index?merchant_id=${encodeURIComponent(merchantId)}` })
+  } finally {
+    openingMerchant = false
   }
-}
-
-async function handleLocationChange(payload) {
-  if (payload?.type === "room") await refreshLocation()
-}
-
-function goMerchant(merchantId) {
-  if (!merchantId) return
-  uni.navigateTo({ url: `/pages/merchant/index?merchant_id=${encodeURIComponent(merchantId)}` })
 }
 
 function commitSearch() {
@@ -148,13 +125,16 @@ function commitSearch() {
 </script>
 
 <template>
-  <view class="page home-page">
+  <view class="page dining-garden home-page">
+    <location-bar compact header-title="蜀道温泉点餐" />
     <view class="home-shell">
-      <location-bar compact :rooms="rooms" @change="handleLocationChange" />
-
+      <text v-if="!loading && !isPublicRestaurant && !diningLocation.canOrder" class="room-order-hint">
+        {{ ROOM_ORDERING_HINT }}
+      </text>
       <wd-search
         v-model="keyword"
         placeholder="搜索商家、菜品"
+        placeholder-left
         cancel-txt="搜索"
         variant="filled"
         focus-when-clear
@@ -164,7 +144,7 @@ function commitSearch() {
       />
 
       <view v-if="!hasSearch" class="hero-card">
-        <image class="hero-banner" src="/static/images/hero-banner.jpg" mode="aspectFill" />
+        <image class="hero-banner" src="/static/images/hero-banner.jpg" mode="widthFix" />
       </view>
 
       <wd-notice-bar
@@ -187,10 +167,10 @@ function commitSearch() {
 
       <template v-else>
         <view class="section-head">
-          <view>
+          <view class="section-summary">
             <text class="section-title">{{ hasSearch ? "搜索结果" : "全部商家" }}</text>
             <text class="section-sub">
-              {{ hasSearch ? `${filteredMerchants.length} 家商家 · ${matchedItems.length} 道菜品` : `${merchantCards.length} 家营业中` }}
+              {{ hasSearch ? `${filteredMerchants.length} 家商家 · ${matchedItems.length} 道菜品` : `${merchantCards.length} 家商家` }}
             </text>
           </view>
           <view v-if="totalCartCount > 0" class="cart-tip">
@@ -229,7 +209,7 @@ function commitSearch() {
               <text v-if="merchant.cartCount > 0" class="merchant-cart-count">已选 {{ merchant.cartCount }} 件</text>
             </view>
             <view class="merchant-arrow">
-              <wd-icon name="arrow-right" size="24rpx" color="#9aa39d" />
+              <wd-icon name="arrow-right" size="22rpx" />
             </view>
           </view>
           <wd-empty

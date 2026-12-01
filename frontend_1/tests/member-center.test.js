@@ -35,12 +35,10 @@ function env() {
   return { storage,moves,calls,session,api,setToken:v=>{token=v} }
 }
 
-test('member number is copied from the server profile only', async()=>{
-  const e=env(); e.api.request=async path=>path==='/members/me'?{member_no:'10000001',nickname:'会员'}:{available_cents:0}
-  let copied='';uni.setClipboardData=options=>{copied=options.data}
-  const p=mount('mine',e.api,e.session);await p.show();p.state.copyMemberNo()
-  assert.equal(copied,'10000001')
-  e.setToken('');await p.show();copied='';p.state.copyMemberNo();assert.equal(copied,'')
+test('member center keeps the member number inside personal information', () => {
+  const page = fs.readFileSync(new URL('../src/pages/mine/index.vue', import.meta.url), 'utf8')
+  const { descriptor } = parse(page)
+  assert.doesNotMatch(descriptor.template.content, /member_no|copyMemberNo|会员号/)
 })
 
 test('personal information loads and copies the public member number',async()=>{
