@@ -1,22 +1,24 @@
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from hashlib import sha256
+import re
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import Select, false, func, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
 from app.core.auth import AuthContext, Role, require_roles
 from app.core.database import get_db
 from app.core.errors import ApiError
+from app.modules.access.models import Locker, ManualLockerUse
 from app.modules.audit import audit
 from app.modules.common import utcnow
 from app.modules.identity.models import Member
 from app.modules.identity.sessions import profile
 from app.modules.payments.models import AuditEvent, Order
-from app.modules.rooms.models import PrivateBooking, RoomUse
+from app.modules.rooms.models import PrivateBooking, Room, RoomUse
 from app.modules.rooms.service import RoomService
 from app.modules.tickets.models import Admission, AdmissionBatch, Ticket, TicketBatch
 from app.modules.tickets.service import TicketService
@@ -77,6 +79,82 @@ def verification_summary(auth: DeskFinanceAuth, report_date: date | None = None,
         RoomUse.actual_start_at >= start, RoomUse.actual_start_at < end)) or 0
     return {"report_date": day, "ticket_verifications": ticket_count,
             "private_verifications": private_count}
+
+
+def _history_page(session: Session, query: Select, page: int, page_size: int):
+    total = session.scalar(query.order_by(None).with_only_columns(func.count(), maintain_column_froms=True))
+    rows = session.execute(query.offset((page - 1) * page_size).limit(page_size)).mappings()
+    items = []
+    for row in rows:
+        item = dict(row)
+        if item["verified_at"] is not None:
+            item["verified_at"] = item["verified_at"].replace(tzinfo=UTC)
+        items.append(item)
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
+
+
+def _history_phone_matches(phone_column, code: str):
+    if not re.fullmatch(r"\+?[0-9][0-9 ()-]*", code):
+        return false()
+    digits = re.sub(r"[^0-9]", "", code)
+    mobile = re.fullmatch(r"(?:86)?(1[3-9][0-9]{9})", digits)
+    candidates = (mobile[1], f"86{mobile[1]}") if mobile else (digits,)
+    normalized = phone_column
+    for separator in " +-()":
+        normalized = func.replace(normalized, separator, "")
+    return normalized.in_(candidates)
+
+
+@router.get("/tickets/verification-history")
+def ticket_verification_history(auth: DeskAuth, code: str = Query(default="", max_length=80),
+                                page: int = Query(default=1, ge=1),
+                                page_size: int = Query(default=20, ge=1, le=100),
+                                session: Session = Depends(get_db)):
+    query = (
+        select(Admission.id, Admission.admitted_at.label("verified_at"), Order.order_no,
+               Ticket.ticket_no, TicketBatch.contact_phone, Ticket.category, Locker.number.label("locker_number"))
+        .select_from(Admission)
+        .join(Ticket, Ticket.id == Admission.ticket_id)
+        .join(TicketBatch, TicketBatch.id == Ticket.batch_id)
+        .join(Order, Order.id == TicketBatch.order_id)
+        .outerjoin(ManualLockerUse, ManualLockerUse.ticket_id == Ticket.id)
+        .outerjoin(Locker, Locker.id == ManualLockerUse.locker_id)
+        .order_by(Admission.admitted_at.desc(), Admission.id.desc())
+    )
+    if code := code.strip():
+        query = query.where(or_(Order.order_no == code, Ticket.ticket_no == code,
+                                _history_phone_matches(TicketBatch.contact_phone, code)))
+    return _history_page(session, query, page, page_size)
+
+
+@router.get("/rooms/verification-history")
+def private_verification_history(auth: DeskAuth, code: str = Query(default="", max_length=80),
+                                 page: int = Query(default=1, ge=1),
+                                 page_size: int = Query(default=20, ge=1, le=100),
+                                 session: Session = Depends(get_db)):
+    # The assignment event records the operation time even when the use interval was adjusted.
+    verified_at = (
+        select(func.min(AuditEvent.created_at))
+        .where(AuditEvent.action == "ROOM_ASSIGNED", AuditEvent.entity_type == "private_booking",
+               AuditEvent.entity_id == PrivateBooking.id)
+        .scalar_subquery()
+        .label("verified_at")
+    )
+    query = (
+        select(RoomUse.id, verified_at, Order.order_no,
+               ("PV-" + PrivateBooking.id).label("ticket_no"), PrivateBooking.contact_phone,
+               Room.number.label("room_number"),
+               RoomUse.actual_start_at, RoomUse.actual_end_at, RoomUse.status)
+        .select_from(RoomUse)
+        .join(PrivateBooking, PrivateBooking.id == RoomUse.booking_id)
+        .join(Order, Order.id == PrivateBooking.order_id)
+        .join(Room, Room.id == RoomUse.room_id)
+        .order_by(verified_at.desc(), RoomUse.actual_start_at.desc(), RoomUse.id.desc())
+    )
+    if code := code.strip():
+        query = query.where(or_(Order.order_no == code, PrivateBooking.id == code.removeprefix("PV-"),
+                                _history_phone_matches(PrivateBooking.contact_phone, code)))
+    return _history_page(session, query, page, page_size)
 
 
 @router.get("/orders/{order_no}")

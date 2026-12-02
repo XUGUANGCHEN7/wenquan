@@ -20,6 +20,7 @@ from app.modules.devices.models import DeviceTask
 from app.modules.identity.models import Member
 from app.modules.payments.models import AuditEvent, Order, Refund
 from app.modules.rooms.models import PrivateBooking
+from app.modules.tickets.models import Ticket
 from app.modules.wallet.models import LedgerEntry, MemberAccount
 
 router = APIRouter(prefix="/api/v1", tags=["operations"])
@@ -125,14 +126,28 @@ def wallet_detail(member_id: str, auth: FinanceAuth, session: Session = Depends(
     return member_wallet(session, member)
 
 
+def revenue_totals(session: Session, start: datetime, end: datetime) -> dict[str, int]:
+    paid_types = ("PRIVATE", "FOOD", "EXTENSION")
+    totals = dict.fromkeys(paid_types, 0)
+    paid_totals = session.execute(
+        select(Order.order_type, func.sum(Order.amount_cents))
+        .where(Order.order_type.in_(paid_types), Order.status == "PAID",
+               Order.paid_at >= start, Order.paid_at < end)
+        .group_by(Order.order_type)
+    )
+    totals.update((kind, int(amount)) for kind, amount in paid_totals)
+    totals["TICKET"] = int(session.scalar(
+        select(func.coalesce(func.sum(Ticket.price_cents), 0))
+        .where(Ticket.used_at >= start, Ticket.used_at < end)
+    ))
+    return totals
+
+
 @router.get("/operations/reports/daily")
 def daily_report(auth: DeskFinanceAuth, report_date: date | None = None, session: Session = Depends(get_db)):
     day = report_date or utcnow().date()
     start = datetime.combine(day, time.min)
-    orders = session.scalars(select(Order).where(Order.status == "PAID", Order.paid_at >= start,
-                                                 Order.paid_at < start + timedelta(days=1))).all()
-    totals = {kind: sum(order.amount_cents for order in orders if order.order_type == kind)
-              for kind in ("TICKET", "PRIVATE", "FOOD", "EXTENSION")}
+    totals = revenue_totals(session, start, start + timedelta(days=1))
     deposits = session.scalar(select(func.coalesce(func.sum(Deposit.amount_cents), 0)).where(
         Deposit.status.in_(["PAID", "REFUND_PENDING"])))
     ledger = session.scalars(select(LedgerEntry).where(LedgerEntry.entry_type == "RECHARGE",
@@ -163,10 +178,7 @@ def report_summary(auth: DeskFinanceAuth, period: Literal["day", "week", "month"
         start_day, end_day = date(chosen.year, 1, 1), date(chosen.year + 1, 1, 1)
     start = datetime.combine(start_day, time.min)
     end = datetime.combine(end_day, time.min)
-    orders = session.scalars(select(Order).where(Order.status == "PAID", Order.paid_at >= start,
-                                                 Order.paid_at < end)).all()
-    totals = {kind: sum(order.amount_cents for order in orders if order.order_type == kind)
-              for kind in ("TICKET", "PRIVATE", "FOOD", "EXTENSION")}
+    totals = revenue_totals(session, start, end)
     ledger = session.scalars(select(LedgerEntry).where(LedgerEntry.entry_type == "RECHARGE",
                                                        LedgerEntry.created_at >= start,
                                                        LedgerEntry.created_at < end)).all()

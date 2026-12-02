@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 
 from test_ticket_verification_flow import pay
 
@@ -11,6 +11,36 @@ def make_order(client, member_headers, count=3):
     pay(client, order["order_no"], member_headers)
     detail = client.get(f"/api/v1/tickets/orders/{order['order_no']}", headers=member_headers).json()
     return order["order_no"], [ticket["ticket_no"] for ticket in detail["tickets"]]
+
+
+def test_ticket_revenue_follows_each_successful_admission(client, member_headers, frontdesk_headers,
+                                                        finance_headers, monkeypatch):
+    from app.modules.tickets import service
+
+    order_no, tickets = make_order(client, member_headers)
+    order = client.get(f"/api/v1/operations/orders/{order_no}", headers=frontdesk_headers).json()
+    unit_price = order["tickets"][0]["price_cents"]
+    reports = "/api/v1/operations/reports"
+
+    def revenue(query):
+        result = client.get(f"{reports}/{query}", headers=finance_headers)
+        assert result.status_code == 200, result.text
+        return result.json()["ticket_revenue_cents"]
+
+    assert revenue("daily") == 0
+    path = "/api/v1/operations/tickets/admit-batch"
+    monkeypatch.setattr(service, "utcnow", lambda: datetime(2030, 12, 31, 10))
+    first = {"order_no": order_no, "ticket_nos": tickets[:1], "request_id": "finance-first-admission"}
+    assert client.post(path, headers=frontdesk_headers, json=first).status_code == 200
+    assert client.post(path, headers=frontdesk_headers, json=first).status_code == 200
+    monkeypatch.setattr(service, "utcnow", lambda: datetime(2031, 1, 1, 10))
+    second = {**first, "ticket_nos": tickets[1:2], "request_id": "finance-second-admission"}
+    assert client.post(path, headers=frontdesk_headers, json=second).status_code == 200
+    for day in ("2030-12-31", "2031-01-01"):
+        assert revenue(f"daily?report_date={day}") == unit_price
+        for period in ("day", "month", "year"):
+            assert revenue(f"summary?period={period}&anchor={day}") == unit_price
+    assert revenue("summary?period=week&anchor=2031-01-01") == 2 * unit_price
 
 
 def test_lookup_by_ticket_then_admit_selected_tickets(client, member_headers, frontdesk_headers):

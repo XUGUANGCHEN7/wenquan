@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import type { AccessOverview } from "../api/types"
 import { api } from "../api"
 import { useAuthStore } from "../stores/auth"
 import { formatDateTime, formatMoney } from "../utils/format"
 import PageHeader from "../components/PageHeader.vue"
 import StatusBadge from "../components/StatusBadge.vue"
+import VerificationHistory from "../components/VerificationHistory.vue"
 import { createTicketVerification, type BatchResult, type TicketOrderLookup } from "./ticketVerification"
 
 const lockers = ref<AccessOverview["lockers"]>([])
@@ -33,6 +34,8 @@ const model = createTicketVerification({
   admit: payload => api.post<BatchResult>("/operations/tickets/admit-batch", payload),
 }, () => typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`)
 const { state, eligibleTickets, selectedTickets, canSubmit } = model
+const history = ref<{ refresh: () => Promise<void> } | null>(null)
+watch(() => state.results[0], () => { void history.value?.refresh() })
 const allSelected = computed(() => eligibleTickets.value.length > 0 && selectedTickets.value.length === eligibleTickets.value.length)
 const selectedAmount = computed(() => selectedTickets.value.reduce((sum, ticket) => sum + ticket.price_cents, 0))
 const canOperate = computed(() => auth.role === "frontdesk" || auth.role === "admin")
@@ -152,6 +155,22 @@ function statusLabel(status: string) { return ({ UNUSED: "待使用", USED: "已
         <span class="result-dot success" /><div><strong class="mono">{{ item.order_no }}</strong><p>核销成功 {{ item.admitted_count }} 张，剩余 {{ item.remaining_tickets }} 张</p><p v-for="admission in item.admissions" :key="admission.ticket_no" class="allocation-result"><span class="mono">{{ admission.ticket_no }}</span><strong v-if="item.locker_allocations?.[admission.ticket_no]">{{ item.locker_allocations[admission.ticket_no].zone === 'MALE' ? '男柜区' : '女柜区' }} · {{ item.locker_allocations[admission.ticket_no].number }}</strong></p></div><time>{{ formatDateTime(item.admitted_at) }}</time>
       </div>
     </section>
+
+    <!-- @vue-generic {import('../api/types').TicketVerificationRecord} -->
+    <VerificationHistory ref="history" title="票券历史核验记录" endpoint="/operations/tickets/verification-history" v-slot="{ items }">
+      <table>
+        <thead><tr><th>核验时间（北京时间）</th><th>订单号</th><th>预留手机号</th><th>票券类型</th><th>柜号</th></tr></thead>
+        <tbody>
+          <tr v-for="item in items" :key="item.id">
+            <td>{{ formatDateTime(item.verified_at, "Asia/Shanghai") }}</td>
+            <td class="mono">{{ item.order_no }}</td>
+            <td class="mono">{{ item.contact_phone || "—" }}</td>
+            <td>{{ item.category === "ADULT" ? "成人票" : item.category === "CHILD" ? "儿童票" : item.category }}</td>
+            <td>{{ item.locker_number ?? "—" }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </VerificationHistory>
   </div>
 </template>
 

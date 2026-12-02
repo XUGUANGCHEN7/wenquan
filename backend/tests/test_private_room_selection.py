@@ -57,10 +57,10 @@ def test_frontdesk_can_use_ticket_times_but_cannot_adjust_them(client, member_he
     }).status_code == 403
 
 
-def paid_booking(client, member_headers):
+def paid_booking(client, member_headers, contact_phone="13800138000"):
     visit = date.today() + timedelta(days=9)
     booking = client.post("/api/v1/rooms/bookings", headers=member_headers, json={
-        "visit_date": str(visit), "slot_indices": [0, 1], "expected_arrival_at": f"{visit}T10:00:00", "contact_phone": "13800138000",
+        "visit_date": str(visit), "slot_indices": [0, 1], "expected_arrival_at": f"{visit}T10:00:00", "contact_phone": contact_phone,
     }).json()
     pay(client, booking["order_no"], member_headers)
     return booking, datetime.combine(visit, datetime.min.time()).replace(hour=10)
