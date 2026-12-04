@@ -1,6 +1,7 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.errors import ApiError
 from app.modules.access.models import Deposit, DepositGroup
 from app.modules.common import new_id
@@ -60,7 +61,64 @@ class RefundService:
                             amount_cents=amount, status="ACCEPTED", reason=reason)
         session.add(refund)
         session.flush()
+        if payment.method == "WECHAT":
+            RefundService.dispatch_to_channel(session, refund)
         return refund
+
+    @staticmethod
+    def apply_channel_result(
+        session: Session, refund: Refund, *, status: str, channel_reference: str | None = None
+    ) -> Refund:
+        if status not in ("SUCCESS", "FAILED", "UNKNOWN", "ACCEPTED"):
+            raise ApiError(422, "REFUND_RESULT_INVALID", "Unsupported refund result")
+        if refund.status == "SUCCESS":
+            return refund
+        refund.status = status
+        if channel_reference:
+            refund.channel_reference = channel_reference
+        deposit = session.scalar(select(Deposit).where(Deposit.refund_id == refund.id).with_for_update())
+        payment = session.get(Payment, refund.payment_id)
+        order = session.get(Order, payment.order_id) if payment else None
+        if status == "SUCCESS":
+            if deposit:
+                deposit.status = "REFUNDED"
+                group = session.get(DepositGroup, deposit.group_id)
+                remaining = session.scalar(select(func.count(Deposit.id)).where(
+                    Deposit.group_id == group.id, Deposit.status != "REFUNDED"))
+                if remaining == 0 and order:
+                    order.status = "REFUNDED"
+            elif order and refund.amount_cents == order.amount_cents:
+                order.status = "REFUNDED"
+        elif status == "FAILED" and not deposit and order:
+            order.status = "EXCEPTION"
+        elif status != "ACCEPTED" and deposit:
+            deposit.status = "EXCEPTION"
+        session.flush()
+        return refund
+
+    @staticmethod
+    def dispatch_to_channel(session: Session, refund: Refund) -> Refund:
+        settings = get_settings()
+        if settings.payment_provider != "wechat":
+            return refund
+        payment = session.get(Payment, refund.payment_id)
+        if payment is None or payment.method != "WECHAT":
+            return refund
+        from app.modules.payments.wechat_pay import REFUND_STATUS, get_wechat_pay_client
+
+        result = get_wechat_pay_client().create_refund(
+            out_trade_no=payment.payment_no,
+            out_refund_no=refund.refund_no,
+            reason=refund.reason,
+            total_cents=payment.amount_cents,
+            refund_cents=refund.amount_cents,
+        )
+        return RefundService.apply_channel_result(
+            session,
+            refund,
+            status=REFUND_STATUS.get(str(result.get("status") or ""), "UNKNOWN"),
+            channel_reference=str(result.get("refund_id") or ""),
+        )
 
     @staticmethod
     def set_mock_result(session: Session, refund_no: str, *, status: str) -> Refund:
@@ -69,28 +127,9 @@ class RefundService:
         refund = session.scalar(select(Refund).where(Refund.refund_no == refund_no).with_for_update())
         if refund is None:
             raise ApiError(404, "REFUND_NOT_FOUND", "Refund not found")
-        if refund.status == "SUCCESS":
-            return refund
-        refund.status = status
-        refund.channel_reference = f"mock-{refund_no}"
-        deposit = session.scalar(select(Deposit).where(Deposit.refund_id == refund.id).with_for_update())
-        if deposit:
-            deposit.status = "REFUNDED" if status == "SUCCESS" else "EXCEPTION"
-        payment = session.get(Payment, refund.payment_id)
-        order = session.get(Order, payment.order_id)
-        if status == "SUCCESS":
-            if deposit:
-                group = session.get(DepositGroup, deposit.group_id)
-                remaining = session.scalar(select(func.count(Deposit.id)).where(
-                    Deposit.group_id == group.id, Deposit.status != "REFUNDED"))
-                if remaining == 0:
-                    order.status = "REFUNDED"
-            elif refund.amount_cents == order.amount_cents:
-                order.status = "REFUNDED"
-        elif status == "FAILED" and not deposit:
-            order.status = "EXCEPTION"
-        session.flush()
-        return refund
+        return RefundService.apply_channel_result(
+            session, refund, status=status, channel_reference=f"mock-{refund_no}"
+        )
     @staticmethod
     def request_for_deposit(session: Session, deposit: Deposit, *, reason: str) -> Refund:
         refund_no = f"DR-{deposit.id}"
@@ -114,4 +153,6 @@ class RefundService:
         deposit.status = "REFUND_PENDING"
         deposit.refund_id = refund.id
         session.flush()
+        if payment.method == "WECHAT":
+            RefundService.dispatch_to_channel(session, refund)
         return refund

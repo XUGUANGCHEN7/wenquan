@@ -25,6 +25,7 @@ class AuthContext:
     role: Role
     member_id: str | None = None
     appid: str | None = None
+    openid: str | None = None
     subject: str = ""
 
 
@@ -44,7 +45,8 @@ def _token_context(token: str, settings: Settings) -> AuthContext | None:
     ]
     for expected, role, member_id in values:
         if token == expected:
-            return AuthContext(role=role, member_id=member_id, appid="dev-app", subject=role)
+            return AuthContext(role=role, member_id=member_id, appid="dev-app",
+                               openid="dev-ticket-openid", subject=role)
     return None
 
 
@@ -56,7 +58,8 @@ def _member_context(token: str, db: Session) -> AuthContext:
     member = require_active(db.get(Member, record.member_id))
     if not member.phone or member.phone_verified_at is None:
         raise ApiError(401, "REGISTRATION_REQUIRED", "请先完成手机号注册")
-    return AuthContext(role=Role.MEMBER, member_id=member.id, appid=record.appid, subject=member.id)
+    return AuthContext(role=Role.MEMBER, member_id=member.id, appid=record.appid,
+                       openid=record.openid, subject=member.id)
 
 
 def get_current_auth(

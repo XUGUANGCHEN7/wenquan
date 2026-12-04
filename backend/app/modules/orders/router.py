@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.auth import AuthContext, OptionalAuth, Role, require_roles
+from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.errors import ApiError
 from app.modules.payments.models import Order, Payment
@@ -92,7 +93,8 @@ def order_detail(order_no: str, auth: OptionalAuth, session: Session = Depends(g
 
 @router.post("/{order_no}/payments", status_code=201)
 def create_payment(order_no: str, payload: PaymentRequest, auth: OptionalAuth,
-                   session: Session = Depends(get_db)):
+                   session: Session = Depends(get_db),
+                   settings: Settings = Depends(get_settings)):
     order = session.scalar(select(Order).where(Order.order_no == order_no))
     if order is None:
         raise ApiError(404, "ORDER_NOT_FOUND", "Order not found")
@@ -102,4 +104,5 @@ def create_payment(order_no: str, payload: PaymentRequest, auth: OptionalAuth,
     session.commit()
     return {"payment_no": payment.payment_no, "order_no": order.order_no,
             "status": payment.status.lower(), "amount_cents": payment.amount_cents,
-            "payment_method": payment.method.lower(), "mode": "mock" if payment.method == "WECHAT" else "server"}
+            "payment_method": payment.method.lower(),
+            "mode": settings.payment_provider if payment.method == "WECHAT" else "server"}

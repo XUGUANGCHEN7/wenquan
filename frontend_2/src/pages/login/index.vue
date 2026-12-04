@@ -16,7 +16,10 @@ onLoad(async options => {
   let target = options.returnTo || ''
   try { target = decodeURIComponent(target) } catch { target = '' }
   returnTo = safeMemberTarget(target)
-  if (!getToken()) return
+  if (!getToken()) {
+    login()
+    return
+  }
   busy.value = true
   try {
     await request('/members/me')
@@ -54,8 +57,12 @@ async function login() {
 async function register(event) {
   if (busy.value) return
   if (!consent.value) { error.value = '请先阅读并同意手机号使用说明'; return }
-  const phoneCode = event.detail?.code
-  if (!phoneCode) { error.value = '尚未授权手机号，请重新授权后完成注册'; return }
+  const detail = event.detail || {}
+  const phoneCode = detail.code
+  if (!phoneCode) {
+    error.value = detail.errMsg ? `手机号授权未完成：${detail.errMsg}` : '尚未授权手机号，请重新授权后完成注册'
+    return
+  }
   if (!registrationToken.value) { error.value = '注册凭证已失效，请重新微信登录'; return }
   busy.value = true
   error.value = ''

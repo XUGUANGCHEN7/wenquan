@@ -1,9 +1,8 @@
 <script setup>
 import { computed, ref } from "vue"
 import { onLoad, onShow } from "@dcloudio/uni-app"
-import config from "../../config"
 import { getToken, redirectToLogin } from "../../utils/session.js"
-import { request, showError } from "../../utils/api"
+import { payWechatPayment, request, showError } from "../../utils/api"
 import { formatMoney } from "../../utils/money"
 
 const balance = ref("0.00")
@@ -50,18 +49,16 @@ function selectPlan(index) {
 async function recharge() {
   const plan = selectedPlan.value
   if (!plan || submitting.value) return
-  if (!config.development) {
-    uni.showToast({ title: "正式微信支付适配器尚未配置", icon: "none" })
-    return
-  }
   submitting.value = true
   try {
     const result = await request("/wallet/recharges", { method: "POST", data: { activity_id: plan.id } })
-    await request(`/payments/${result.payment_no}/mock-confirm`, { method: "POST" })
+    const channel = await payWechatPayment(result.payment_no)
     await loadWallet()
     uni.showModal({
-      title: "开发 Mock 储值完成",
-      content: `服务端账本已确认储值 ¥${plan.amount}，赠送 ¥${plan.gift}；未发生真实微信扣款。`,
+      title: channel.mode === "mock" ? "开发 Mock 储值完成" : "储值成功",
+      content: channel.mode === "mock"
+        ? `服务端账本已确认储值 ¥${plan.amount}，赠送 ¥${plan.gift}；未发生真实微信扣款。`
+        : `已支付 ¥${plan.amount}，赠送 ¥${plan.gift}，余额已到账。`,
       showCancel: false,
     })
   } catch (error) {

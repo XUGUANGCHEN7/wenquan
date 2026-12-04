@@ -46,9 +46,12 @@ def create_app() -> FastAPI:
         StaticFiles(directory=media_root),
         name="media",
     )
+    allowed_origins = {settings.web_origin}
+    if settings.app_env == "development":
+        allowed_origins.update({"http://localhost:5173", "http://127.0.0.1:5173"})
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[settings.web_origin],
+        allow_origins=sorted(allowed_origins),
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],

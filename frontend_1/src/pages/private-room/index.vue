@@ -2,6 +2,7 @@
 import { computed, ref } from "vue"
 import { onLoad } from "@dcloudio/uni-app"
 import { request, payOrder, showError } from "../../utils/api"
+import config from "../../config.js"
 import { getToken } from "../../utils/session"
 import { formatMoney } from "../../utils/money"
 import { orderDetailUrl } from "../orders/navigation"
@@ -145,7 +146,7 @@ async function submit() {
     }
     const paid = await payOrder(pendingBooking.value.order_no, paymentMethod.value)
     uni.showModal({ title: paid.status === "PAID" ? "预约已确认" : "预约等待人工处理",
-      content: `服务端金额 ¥${formatMoney(pendingBooking.value.amount_cents)}。到店后由前台分房。${paymentMethod.value === "WECHAT" ? "（开发 Mock 支付）" : ""}`,
+      content: `服务端金额 ¥${formatMoney(pendingBooking.value.amount_cents)}。到店后由前台分房。${paymentMethod.value === "WECHAT" && config.development ? "（开发 Mock 支付）" : ""}`,
       showCancel: false, success: openBooking })
   } catch (error) { showError(error) }
   finally { submitting.value = false }

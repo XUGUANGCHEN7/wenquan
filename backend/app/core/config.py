@@ -24,6 +24,15 @@ class Settings(BaseSettings):
     dev_admin_token: str = "dev-admin"
     device_service_token: str = "dev-device-service-change-me"
     payment_provider: str = "mock"
+    wechat_pay_mchid: str = ""
+    wechat_pay_api_v3_key: SecretStr | None = None
+    wechat_pay_cert_serial_no: str = ""
+    wechat_pay_private_key_path: str = ""
+    wechat_pay_public_key_id: str = ""
+    wechat_pay_public_key_path: str = ""
+    wechat_pay_notify_url: str = ""
+    wechat_pay_refund_notify_url: str = ""
+    wechat_pay_api_base: str = "https://api.mch.weixin.qq.com"
     wechat_ticket_appid: str = ""
     wechat_ticket_appsecret: SecretStr | None = None
     wechat_dining_appid: str = ""

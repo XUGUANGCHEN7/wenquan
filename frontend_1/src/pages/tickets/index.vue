@@ -73,7 +73,7 @@ async function submit() {
       },
     })
     const paid = await payOrder(order.order_no, paymentMethod.value)
-    const mockNote = paymentMethod.value === "WECHAT" ? "（开发 Mock，非真实扣款）" : ""
+    const mockNote = paymentMethod.value === "WECHAT" && config.development ? "（开发 Mock，非真实扣款）" : ""
     uni.showModal({
       title: paid.status === "PAID" ? "购票成功" : "订单已提交",
       content: `服务端确认金额 ¥${formatMoney(order.amount_cents)}${mockNote}`,

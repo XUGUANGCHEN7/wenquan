@@ -3,6 +3,7 @@ import { computed, ref } from "vue"
 import { onLoad } from "@dcloudio/uni-app"
 import { useDialog } from "@wot-ui/ui"
 import { request, payOrder, showError } from "../../utils/api"
+import config from "../../config.js"
 import { getToken } from "../../utils/session"
 import { formatMoney } from "../../utils/money"
 import { menuImage } from "../../utils/presentation"
@@ -187,7 +188,7 @@ async function submit() {
         ? "当前订单暂时无法履约，已进入人工异常队列，未自动退款。"
         : (isPublicRestaurant.value
           ? "公共餐厅订单已提交，请到店取餐。"
-          : `送至 ${diningLocation.roomNumber} 号私汤房。`) + (paymentMethod.value === "WECHAT" ? "（开发 Mock 支付）" : "")),
+          : `送至 ${diningLocation.roomNumber} 号私汤房。`) + (paymentMethod.value === "WECHAT" && config.development ? "（开发 Mock 支付）" : "")),
       confirmButtonText: "查看订单",
     })
     uni.switchTab({ url: "/pages/orders/index" })

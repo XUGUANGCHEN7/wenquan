@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.auth import AuthContext, Role, require_roles
+from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.errors import ApiError
 from app.modules.catalog.models import RechargeActivity, RechargeActivityWindow
@@ -45,7 +46,8 @@ def entries(auth: MemberAuth, session: Session = Depends(get_db)):
 
 
 @router.post("/recharges", status_code=201)
-def recharge(payload: RechargeRequest, auth: MemberAuth, session: Session = Depends(get_db)):
+def recharge(payload: RechargeRequest, auth: MemberAuth, session: Session = Depends(get_db),
+             settings: Settings = Depends(get_settings)):
     activity = session.get(RechargeActivity, payload.activity_id)
     if activity is None or not activity.active:
         raise ApiError(404, "RECHARGE_ACTIVITY_NOT_FOUND", "Recharge activity not found or inactive")
@@ -68,5 +70,5 @@ def recharge(payload: RechargeRequest, auth: MemberAuth, session: Session = Depe
     return {
         "order_no": order.order_no, "payment_no": payment.payment_no,
         "amount_cents": payment.amount_cents, "payment_method": "wechat",
-        "status": payment.status.lower(), "mode": "mock",
+        "status": payment.status.lower(), "mode": settings.payment_provider,
     }

@@ -71,6 +71,40 @@ class PaymentService:
         return payment
 
     @staticmethod
+    def confirm_wechat(
+        session: Session, *, payment_no: str, transaction_id: str, amount_cents: int
+    ) -> Payment:
+        if not transaction_id:
+            raise ApiError(422, "PAYMENT_TRANSACTION_INVALID", "微信支付交易号缺失")
+        payment = session.scalar(
+            select(Payment).where(Payment.payment_no == payment_no).with_for_update()
+        )
+        if payment is None:
+            raise ApiError(404, "PAYMENT_NOT_FOUND", "Payment not found")
+        if payment.method != "WECHAT":
+            raise ApiError(409, "PAYMENT_METHOD_CONFLICT", "Only WeChat payments can use this notification")
+        if payment.status == "SUCCESS":
+            return payment
+        if payment.amount_cents != amount_cents:
+            raise ApiError(409, "PAYMENT_AMOUNT_MISMATCH", "微信支付金额与订单金额不一致")
+        duplicate = session.scalar(
+            select(Payment).where(Payment.channel_transaction_id == transaction_id)
+        )
+        if duplicate is not None and duplicate.id != payment.id:
+            raise ApiError(409, "PAYMENT_TRANSACTION_CONFLICT", "微信支付交易号已被其他支付单使用")
+        order = session.get(Order, payment.order_id, with_for_update=True)
+        if order is None:
+            raise ApiError(404, "ORDER_NOT_FOUND", "Order not found")
+        payment.status = "SUCCESS"
+        payment.channel_transaction_id = transaction_id
+        payment.confirmed_at = utcnow()
+        if order.status == "PENDING":
+            order.paid_at = payment.confirmed_at
+            order.status = PaymentService._dispatch(session, order)
+        session.flush()
+        return payment
+
+    @staticmethod
     def confirm_mock(session: Session, payment_no: str, *, member_id: str | None, mock_enabled: bool) -> Payment:
         if not mock_enabled:
             raise ApiError(403, "MOCK_PAYMENT_DISABLED", "Mock payment confirmation is disabled")
