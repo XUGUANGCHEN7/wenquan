@@ -51,6 +51,20 @@ class MaintenanceRequest(BaseModel):
     reason: str = Field(default="前台调整房间维修状态", min_length=1, max_length=500)
 
 
+class RoomCapacityRequest(BaseModel):
+    total: int = Field(ge=0, le=999, strict=True)
+    previous_total: int | None = Field(default=None, ge=0, strict=True)
+
+
+@router.put("/capacity")
+def resize_rooms(payload: RoomCapacityRequest, request: Request,
+                 auth: Annotated[AuthContext, Depends(require_roles(Role.ADMIN))], session: Session = Depends(get_db)):
+    RoomService.resize(session, payload.total, previous_total=payload.previous_total,
+                       operator=auth.role, request_id=request.state.request_id)
+    session.commit()
+    return {"total": payload.total}
+
+
 @router.get("/purchases")
 def purchases(auth: DeskAuth, page: int = Query(default=1, ge=1),
               page_size: int = Query(default=20, ge=1, le=100), session: Session = Depends(get_db)):
@@ -78,7 +92,7 @@ def maintenance(room_id: str, payload: MaintenanceRequest, request: Request,
 
 @router.get("/board")
 def board(auth: DeskAuth, session: Session = Depends(get_db)):
-    rooms = session.scalars(select(Room).order_by(Room.number)).all()
+    rooms = session.scalars(select(Room).where(Room.in_inventory.is_(True)).order_by(func.length(Room.number), Room.number)).all()
     result = []
     now = utcnow()
     for room in rooms:
@@ -139,6 +153,9 @@ def create_block(payload: BlockRequest, request: Request, auth: DeskAuth,
                  session: Session = Depends(get_db)):
     if payload.end_at <= payload.start_at:
         raise ApiError(422, "BLOCK_INTERVAL_INVALID", "Block end must be after start")
+    room = session.get(Room, payload.room_id, with_for_update=True)
+    if room is None or not room.in_inventory:
+        raise ApiError(404, "ROOM_NOT_FOUND", "房间不存在或已移出房态")
     block = RoomBlock(id=new_id("blk"), **payload.model_dump())
     session.add(block)
     from app.modules.audit import audit

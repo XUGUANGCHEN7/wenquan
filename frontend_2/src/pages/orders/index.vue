@@ -123,13 +123,7 @@ function goRoom() {
 </script>
 
 <template>
-  <view class="page orders-page">
-    <view class="orders-head">
-      <text class="eyebrow">私汤点餐 · 订单记录</text>
-      <text class="page-title">我的订单</text>
-      <text class="orders-sub">查看商家接单、制作与送达进度</text>
-    </view>
-
+  <view class="page dining-garden orders-page">
     <view class="order-filters">
       <view
         v-for="item in filters"
@@ -183,8 +177,8 @@ function goRoom() {
           </view>
           <wd-tag :type="order.statusType" variant="light" round>{{ order.statusName }}</wd-tag>
         </view>
-        <view class="order-meta">私汤餐饮 · 共 {{ order.itemCount }} 件商品</view>
-        <view class="order-pickup">取餐号 {{ order.pickup_no }}</view>
+        <view class="order-meta">共 {{ order.itemCount }} 件商品</view>
+        <view v-if="order.pickup_no != null && order.pickup_no !== ''" class="order-pickup">取餐号 {{ order.pickup_no }}</view>
         <view v-if="order.dining_scene === 'PRIVATE_ROOM' && order.utensils != null" class="order-meta">餐具 {{ order.utensils }} 份</view>
         <view v-for="(line, index) in order.items" :key="line.name_snapshot + '-' + index" class="order-line">
           <text>{{ line.name_snapshot }} × {{ line.quantity }}</text>

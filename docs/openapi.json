@@ -2386,6 +2386,50 @@
         ]
       }
     },
+    "/api/v1/operations/rooms/capacity": {
+      "put": {
+        "tags": [
+          "operations-rooms"
+        ],
+        "summary": "Resize Rooms",
+        "operationId": "resize_rooms_api_v1_operations_rooms_capacity_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomCapacityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/operations/rooms/purchases": {
       "get": {
         "tags": [
@@ -4951,6 +4995,20 @@
           "reader_id": {
             "type": "string",
             "title": "Reader Id"
+          },
+          "task_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Types"
           }
         },
         "type": "object",
@@ -5212,6 +5270,33 @@
           "approve"
         ],
         "title": "ReviewRequest"
+      },
+      "RoomCapacityRequest": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "maximum": 999.0,
+            "minimum": 0.0,
+            "title": "Total"
+          },
+          "previous_total": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total"
+        ],
+        "title": "RoomCapacityRequest"
       },
       "RoomCodeRequest": {
         "properties": {

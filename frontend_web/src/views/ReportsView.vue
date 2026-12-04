@@ -41,7 +41,7 @@ onMounted(load)
     <p v-if="report" class="page-note">统计区间：{{ report.period_start }} 至 {{ report.period_end }}</p>
     <section v-if="report" class="panel"><div class="panel-head"><h2>收入财务</h2></div>
       <div class="metric-grid compact-metrics">
-        <article class="metric-card"><span>公共浴室票券收入</span><strong>{{ formatMoney(report.ticket_revenue_cents) }}</strong><small>已支付票券订单</small></article>
+        <article class="metric-card"><span>公共浴室票券收入</span><strong>{{ formatMoney(report.ticket_revenue_cents) }}</strong><small>按核销时间逐张计入票价</small></article>
         <article class="metric-card"><span>私汤收入</span><strong>{{ formatMoney(report.private_revenue_cents) }}</strong><small>已支付私汤订单</small></article>
         <article class="metric-card"><span>点餐收入</span><strong>{{ formatMoney(report.dining_revenue_cents) }}</strong><small>已支付且可送达订单</small></article>
         <article class="metric-card income-total"><span>收入合计</span><strong>{{ formatMoney(incomeTotal) }}</strong><small>公共浴室票券＋私汤＋点餐</small></article>
@@ -56,7 +56,7 @@ onMounted(load)
     </section>
     <section v-if="report" class="panel"><div class="panel-head"><h2>口径提示</h2></div>
       <ul class="task-list">
-        <li><span>01</span><div><strong>收入按已支付订单统计</strong><p>退款受理、处理中和失败不会自动从收入中扣减；以渠道确认和财务对账为准。</p></div></li>
+        <li><span>01</span><div><strong>票券按核销统计，私汤和点餐按付款统计</strong><p>同一订单分次核销时，每张票按购票时的票价计入对应核销期间。退款以渠道确认和财务对账为准。</p></div></li>
         <li><span>02</span><div><strong>充值不是收入</strong><p>本金和赠送余额是会员负债，点餐、票券和私汤消费完成后才形成对应收入。</p></div></li>
         <li><span>03</span><div><strong>押金单独管理</strong><p>未退押金不视为票款收入，必须按每枚手牌独立退款责任处理。</p></div></li>
       </ul>

@@ -1,20 +1,18 @@
 .home {
   min-height: 100vh;
-  padding-bottom: calc(56rpx + env(safe-area-inset-bottom));
-  background: var(--sn-paper);
+  padding-bottom: calc(36rpx + env(safe-area-inset-bottom));
+  background: #f4f0e7;
 }
 
 .home-content {
   position: relative;
   z-index: 2;
-  margin: -38rpx 24rpx 0;
-  padding: 42rpx 30rpx 30rpx;
-  border-radius: 42rpx 42rpx 42rpx 42rpx;
-  background: var(--sn-paper);
-  box-shadow:
-    0 0 24rpx rgba(23, 63, 57, 0.08),
-    0 -8rpx 24rpx rgba(23, 63, 57, 0.08),
-    0 14rpx 34rpx rgba(23, 63, 57, 0.12);
+  margin: -46rpx 25rpx 0;
+  padding: 27rpx 23rpx 23rpx;
+  border-radius: 38rpx;
+  background: #fbf8f1;
+  box-shadow: 0 12rpx 34rpx rgba(73, 56, 33, 0.08);
+  border: 1px solid #e6ded0;
 }
 
 .welcome {
@@ -22,7 +20,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
-  margin-bottom: 18rpx;
+  margin-bottom: 23rpx;
+  flex-wrap: wrap;
 }
 
 .business-status {
@@ -31,10 +30,10 @@
   align-items: center;
   gap: 8rpx;
   min-width: 0;
-  padding: 6rpx 14rpx;
+  padding: 8rpx 15rpx;
   border-radius: 999rpx;
-  color: #817c73;
-  background: #eeece6;
+  color: #59564a;
+  background: #eeebe2;
   font-size: 22rpx;
   line-height: 1.4;
   white-space: nowrap;
@@ -58,7 +57,7 @@
   display: flex;
   align-items: center;
   gap: 8rpx;
-  color: #8a8072;
+  color: #655d4f;
   font-size: 22rpx;
   line-height: 1.4;
   white-space: nowrap;
@@ -89,28 +88,29 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 1rpx minmax(0, 1fr);
   align-items: center;
-  padding: 20rpx 8rpx;
+  padding: 17rpx 8rpx 15rpx;
   overflow: hidden;
-  border-radius: 32rpx;
+  border-radius: 25rpx;
   background: #fff;
-  box-shadow: var(--sn-shadow-soft);
+  box-shadow: 0 4rpx 12rpx rgba(79, 64, 34, 0.03);
+  border: 1px solid #e7ded0;
 }
 
 .journey-divider {
   width: 1rpx;
-  height: 180rpx;
-  background: #eeeeee;
+  height: 200rpx;
+  background: #e9e2d6;
 }
 
 .member-card {
   position: relative;
-  margin-top: 22rpx;
-  padding: 28rpx 30rpx 26rpx;
+  margin-top: 23rpx;
+  padding: 25rpx 29rpx 23rpx;
   overflow: hidden;
-  border-radius: 24rpx;
+  border-radius: 25rpx;
   color: #f7f1e5;
-  background: linear-gradient(135deg, #173f39 0%, #246b61 58%, #32796b 100%);
-  box-shadow: 0 20rpx 50rpx rgba(23, 63, 57, 0.2);
+  background: linear-gradient(128deg, #173f39, #225d53 66%, #2f7466);
+  box-shadow: 0 8rpx 20rpx rgba(23, 63, 57, 0.13);
 }
 
 .wallet-head {
@@ -125,12 +125,13 @@
 .wallet-usage {
   display: flex;
   align-items: center;
+  color: #dce9de;
 }
 
 .wallet-label {
   gap: 10rpx;
-  color: #d7eadf;
-  font-size: 22rpx;
+  color: #f4f2e9;
+  font-size: 25rpx;
   letter-spacing: 0.5rpx;
   white-space: nowrap;
 }
@@ -167,7 +168,7 @@
 
 .wallet-scope {
   gap: 5rpx;
-  color: rgba(247, 241, 229, 0.7);
+  color: #e1ece2;
   font-size: 20rpx;
   white-space: nowrap;
 }
@@ -179,8 +180,8 @@
 
 .wallet-caption {
   display: block;
-  margin-top: 26rpx;
-  color: #bcd9cd;
+  margin-top: 23rpx;
+  color: #d5e4da;
   font-size: 20rpx;
   letter-spacing: 1rpx;
 }
@@ -199,17 +200,17 @@
 }
 
 .wallet-balance.is-message {
-  font-size: 30rpx;
-  font-weight: 500;
-  line-height: 1.5;
-  color: rgba(247, 241, 229, 0.8);
+  font-size: 40rpx;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #fffdf4;
 }
 
 .wallet-guest-hint {
   display: block;
   margin-top: 9rpx;
-  color: rgba(247, 241, 229, 0.62);
-  font-size: 19rpx;
+  color: #d5e4da;
+  font-size: 20rpx;
   line-height: 1.5;
 }
 
@@ -273,7 +274,7 @@
 .recharge-button {
   flex: none;
   margin-left: auto;
-  margin-right: -8rpx;
+  margin-right: 0;
   min-height: 58rpx;
   padding: 0 22rpx;
   display: flex;
@@ -281,7 +282,7 @@
   justify-content: center;
   border: 0;
   border-radius: 29rpx;
-  color: #246b61;
+  color: var(--sn-green-deep);
   background: #f8f1e3;
   font-size: 22rpx;
   font-weight: 600;

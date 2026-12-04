@@ -2,13 +2,12 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.auth import OptionalAuth, Role
 from app.core.database import get_db
 from app.core.errors import ApiError
-from app.modules.common import utcnow
 from app.modules.dining.models import FoodOrder, MenuItem, Merchant, RoomQrCode
 from app.modules.dining.catalog import merchant_description
 from app.modules.dining.service import DiningService
@@ -52,10 +51,9 @@ def food_dict(food: FoodOrder, order: Order) -> dict:
 @router.get("/rooms")
 def selectable_rooms(session: Session = Depends(get_db)):
     rows = session.execute(select(RoomQrCode, Room).join(
-        Room, RoomQrCode.room_id == Room.id).where(RoomQrCode.active.is_(True)).order_by(Room.number)).all()
-    now = utcnow()
-    occupied = set(session.scalars(select(RoomUse.room_id).where(
-        RoomUse.status == "ACTIVE", RoomUse.actual_start_at <= now, RoomUse.actual_end_at > now)).all())
+        Room, RoomQrCode.room_id == Room.id).where(RoomQrCode.active.is_(True), Room.in_inventory.is_(True))
+        .order_by(func.length(Room.number), Room.number)).all()
+    occupied = set(session.scalars(DiningService.orderable_room_uses().with_only_columns(RoomUse.room_id)))
     return [{"room_code": qr.code, "room_number": room.number, "can_order": room.id in occupied}
             for qr, room in rows]
 
@@ -77,11 +75,11 @@ def room_context(room_code: str, session: Session = Depends(get_db)):
     if qr is None or not qr.active:
         raise ApiError(404, "ROOM_CODE_INVALID", "Room code is invalid or disabled")
     room = session.get(Room, qr.room_id)
-    now = utcnow()
-    use = session.scalar(select(RoomUse).where(RoomUse.room_id == room.id, RoomUse.status == "ACTIVE",
-                                               RoomUse.actual_start_at <= now, RoomUse.actual_end_at > now))
+    if not room.in_inventory:
+        raise ApiError(404, "ROOM_CODE_INVALID", "Room code is invalid or disabled")
+    use = DiningService.orderable_use_for_room(session, room.id)
     return {"room_code": qr.code, "room_number": room.number, "can_order": use is not None,
-            "message": None if use else "当前房间暂不可接收新订单"}
+            "message": None if use else "仅使用中的私汤房可点餐"}
 
 
 @router.get("/menu")

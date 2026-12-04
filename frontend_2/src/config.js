@@ -12,9 +12,21 @@ function runningInDevtools() {
   }
 }
 
+function memberDevPreviewEnabled() {
+  if (process.env.NODE_ENV !== "development") return false
+  try {
+    const version = uni.getAccountInfoSync()?.miniProgram?.envVersion
+    if (version) return version === "develop"
+  } catch {
+    // 缺少有效 AppID 的模拟器可能无法读取账号信息。
+  }
+  return runningInDevtools()
+}
+
 export default {
   apiBase: runningInDevtools() ? "http://127.0.0.1:8000/api/v1" : lanApiBase,
   mediaBase: runningInDevtools() ? "http://127.0.0.1:8000/media" : lanMediaBase,
   development: true,
+  memberDevPreview: memberDevPreviewEnabled(),
   devRoomCode: "ROOM-01",
 }

@@ -8,7 +8,7 @@ from app.core.errors import ApiError
 from app.modules.common import new_business_no, new_id, utcnow
 from app.modules.dining.models import DiningPickupNumber, FoodOrder, FoodOrderItem, MenuItem, Merchant, RoomQrCode
 from app.modules.payments.models import Order
-from app.modules.rooms.models import RoomUse
+from app.modules.rooms.models import Room, RoomBlock, RoomUse
 
 if TYPE_CHECKING:
     from app.modules.devices.models import DeviceTask
@@ -16,12 +16,26 @@ if TYPE_CHECKING:
 
 class DiningService:
     @staticmethod
-    def _deliverable_use(session: Session, room_use_id: str) -> RoomUse | None:
-        use = session.get(RoomUse, room_use_id)
+    def orderable_room_uses():
         now = utcnow()
-        if use and use.status == "ACTIVE" and use.actual_start_at <= now < use.actual_end_at:
-            return use
-        return None
+        blocked = select(RoomBlock.id).where(
+            RoomBlock.room_id == RoomUse.room_id,
+            RoomBlock.kind.in_(("MAINTENANCE", "MANUAL")),
+            RoomBlock.start_at <= now, RoomBlock.end_at > now,
+        ).exists()
+        return select(RoomUse).join(Room, Room.id == RoomUse.room_id).where(
+            Room.active.is_(True), Room.in_inventory.is_(True), ~blocked,
+            RoomUse.status == "ACTIVE", RoomUse.actual_start_at <= now, RoomUse.actual_end_at > now,
+        )
+
+    @staticmethod
+    def orderable_use_for_room(session: Session, room_id: str) -> RoomUse | None:
+        return session.scalar(DiningService.orderable_room_uses().where(RoomUse.room_id == room_id)
+                              .order_by(RoomUse.actual_start_at.desc()).limit(1))
+
+    @staticmethod
+    def _deliverable_use(session: Session, room_use_id: str) -> RoomUse | None:
+        return session.scalar(DiningService.orderable_room_uses().where(RoomUse.id == room_use_id))
 
     @staticmethod
     def create_order(session: Session, *, member_id: str | None, room_code: str | None,
@@ -38,11 +52,7 @@ class DiningService:
             qr = session.scalar(select(RoomQrCode).where(RoomQrCode.code == room_code.upper()))
             if qr is None or not qr.active:
                 raise ApiError(404, "ROOM_CODE_INVALID", "Room code is invalid or disabled")
-            now = utcnow()
-            use = session.scalar(select(RoomUse).where(
-                RoomUse.room_id == qr.room_id, RoomUse.status == "ACTIVE",
-                RoomUse.actual_start_at <= now, RoomUse.actual_end_at > now,
-            ).order_by(RoomUse.actual_start_at.desc()).limit(1))
+            use = DiningService.orderable_use_for_room(session, qr.room_id)
             if use is None:
                 raise ApiError(409, "ROOM_NOT_AVAILABLE", "Room is not available for new dining orders")
         elif room_code:

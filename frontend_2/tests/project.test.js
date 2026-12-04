@@ -18,13 +18,17 @@ test("dining home supports location switching, search and merchant discovery", (
   assert.match(page, /@search="commitSearch"/)
   assert.match(page, /@cancel="commitSearch"/)
   assert.match(page, /uni\.hideKeyboard/)
-  assert.match(page, /\/dining\/rooms/)
+  const locationBar = read("components", "location-bar.vue")
+  assert.match(locationBar, /\/dining\/rooms/)
+  assert.match(locationBar, /filter\(\(room\) => room\.can_order === true\)/)
   assert.match(page, /\/dining\/merchants/)
   assert.match(page, /\/dining\/menu/)
   assert.match(page, /Promise\.allSettled/)
   assert.match(page, /goMerchant/)
   assert.match(page, /merchant-card/)
   assert.match(page, /hero-card/)
+  assert.match(page, /v-if="!hasSearch" class="hero-card"[^>]*>\s*<image\b[^>]*src="\/static\/images\/hero-banner\.jpg"[^>]*mode="widthFix"[^>]*\/>\s*<\/view>/)
+  assert.doesNotMatch(page, /featuredDish|feature-heading|feature-caption/)
 })
 
 test("merchant detail supports categories, cart quantities and checkout", () => {
@@ -115,7 +119,6 @@ test("dining uni-app is independent and room-code based", () => {
     "pages/merchant/index",
     "pages/checkout/index",
     "pages/orders/index",
-    "pages/login/index",
     "pages/mine/index",
     "pages/member-orders/index", "pages/member-orders/detail",
     "pages/wallet/index", "pages/wallet/transactions",
@@ -134,6 +137,7 @@ test("dining uni-app is independent and room-code based", () => {
   for (const page of pages.pages) {
     assert.ok(fs.existsSync(path.join(src, `${page.path}.vue`)), `${page.path}.vue`)
   }
+  assert.ok(!fs.existsSync(path.join(src, "pages", "login", "index.vue")))
   const manifest = JSON.parse(read("manifest.json"))
   const memberManifest = JSON.parse(fs.readFileSync(path.join(root, "..", "frontend_1", "src", "manifest.json"), "utf8"))
   const appid = manifest["mp-weixin"].appid
@@ -143,19 +147,15 @@ test("dining uni-app is independent and room-code based", () => {
   assert.equal(formatMoney(3800), "38.00")
 })
 
-test("dining illustration assets and presentation fallbacks are available", () => {
+test("dining banner and presentation fallback are packaged", () => {
   for (const asset of [
-    "hero-dining.png",
-    "merchant-cover.png",
-    "menu-noodles.png",
-    "menu-beef-rice.png",
-    "menu-tea.png",
-    "cart-white.png",
+    "hero-banner.jpg",
+    "dining-placeholder.png",
   ]) {
     assert.ok(fs.existsSync(path.join(src, "static", "images", asset)), asset)
   }
   const presentation = read("utils", "presentation.js")
   assert.match(presentation, /menuImage/)
   assert.match(presentation, /merchantCover/)
-  assert.match(presentation, /merchantMeta/)
+  assert.match(presentation, /merchantDescription/)
 })

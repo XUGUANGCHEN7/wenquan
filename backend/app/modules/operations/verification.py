@@ -1,10 +1,11 @@
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta, timezone
 from hashlib import sha256
+import re
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import Select, false, func, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
@@ -18,7 +19,7 @@ from app.modules.common import utcnow
 from app.modules.identity.models import Member
 from app.modules.identity.sessions import profile
 from app.modules.payments.models import AuditEvent, Order
-from app.modules.rooms.models import PrivateBooking, RoomUse
+from app.modules.rooms.models import PrivateBooking, Room, RoomUse
 from app.modules.rooms.service import RoomService
 from app.modules.tickets.models import Admission, AdmissionBatch, Ticket, TicketBatch
 from app.modules.tickets.service import TicketService
@@ -112,6 +113,82 @@ def verification_records(auth: DeskFinanceAuth, report_date: date | None = None,
     return {"report_date": day, "ticket_verifications": len(records), "records": records}
 
 
+def _history_page(session: Session, query: Select, page: int, page_size: int):
+    total = session.scalar(query.order_by(None).with_only_columns(func.count(), maintain_column_froms=True))
+    rows = session.execute(query.offset((page - 1) * page_size).limit(page_size)).mappings()
+    items = []
+    for row in rows:
+        item = dict(row)
+        if item["verified_at"] is not None:
+            item["verified_at"] = item["verified_at"].replace(tzinfo=UTC)
+        items.append(item)
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
+
+
+def _history_phone_matches(phone_column, code: str):
+    if not re.fullmatch(r"\+?[0-9][0-9 ()-]*", code):
+        return false()
+    digits = re.sub(r"[^0-9]", "", code)
+    mobile = re.fullmatch(r"(?:86)?(1[3-9][0-9]{9})", digits)
+    candidates = (mobile[1], f"86{mobile[1]}") if mobile else (digits,)
+    normalized = phone_column
+    for separator in " +-()":
+        normalized = func.replace(normalized, separator, "")
+    return normalized.in_(candidates)
+
+
+@router.get("/tickets/verification-history")
+def ticket_verification_history(auth: DeskAuth, code: str = Query(default="", max_length=80),
+                                page: int = Query(default=1, ge=1),
+                                page_size: int = Query(default=20, ge=1, le=100),
+                                session: Session = Depends(get_db)):
+    query = (
+        select(Admission.id, Admission.admitted_at.label("verified_at"), Order.order_no,
+               Ticket.ticket_no, TicketBatch.contact_phone, Ticket.category, Locker.number.label("locker_number"))
+        .select_from(Admission)
+        .join(Ticket, Ticket.id == Admission.ticket_id)
+        .join(TicketBatch, TicketBatch.id == Ticket.batch_id)
+        .join(Order, Order.id == TicketBatch.order_id)
+        .outerjoin(ManualLockerUse, ManualLockerUse.ticket_id == Ticket.id)
+        .outerjoin(Locker, Locker.id == ManualLockerUse.locker_id)
+        .order_by(Admission.admitted_at.desc(), Admission.id.desc())
+    )
+    if code := code.strip():
+        query = query.where(or_(Order.order_no == code, Ticket.ticket_no == code,
+                                _history_phone_matches(TicketBatch.contact_phone, code)))
+    return _history_page(session, query, page, page_size)
+
+
+@router.get("/rooms/verification-history")
+def private_verification_history(auth: DeskAuth, code: str = Query(default="", max_length=80),
+                                 page: int = Query(default=1, ge=1),
+                                 page_size: int = Query(default=20, ge=1, le=100),
+                                 session: Session = Depends(get_db)):
+    # The assignment event records the operation time even when the use interval was adjusted.
+    verified_at = (
+        select(func.min(AuditEvent.created_at))
+        .where(AuditEvent.action == "ROOM_ASSIGNED", AuditEvent.entity_type == "private_booking",
+               AuditEvent.entity_id == PrivateBooking.id)
+        .scalar_subquery()
+        .label("verified_at")
+    )
+    query = (
+        select(RoomUse.id, verified_at, Order.order_no,
+               ("PV-" + PrivateBooking.id).label("ticket_no"), PrivateBooking.contact_phone,
+               Room.number.label("room_number"),
+               RoomUse.actual_start_at, RoomUse.actual_end_at, RoomUse.status)
+        .select_from(RoomUse)
+        .join(PrivateBooking, PrivateBooking.id == RoomUse.booking_id)
+        .join(Order, Order.id == PrivateBooking.order_id)
+        .join(Room, Room.id == RoomUse.room_id)
+        .order_by(verified_at.desc(), RoomUse.actual_start_at.desc(), RoomUse.id.desc())
+    )
+    if code := code.strip():
+        query = query.where(or_(Order.order_no == code, PrivateBooking.id == code.removeprefix("PV-"),
+                                _history_phone_matches(PrivateBooking.contact_phone, code)))
+    return _history_page(session, query, page, page_size)
+
+
 @router.get("/orders/{order_no}")
 def order_lookup(order_no: str, auth: DeskFinanceAuth, session: Session = Depends(get_db)):
     order = session.scalar(select(Order).where(Order.order_no == order_no))
@@ -167,8 +244,6 @@ def admit_batch(payload: BatchVerificationRequest, auth: DeskAuth, session: Sess
         raise ApiError(422, "DUPLICATE_TICKET", "不能重复勾选同一张票券")
     if payload.locker_zones and (set(payload.locker_zones) != set(selected) or payload.locker_assignments):
         raise ApiError(422, "LOCKER_ZONE_SELECTION_INVALID", "请为每张已选票券选择柜区，不可同时手选柜号")
-    if payload.locker_assignments and set(payload.locker_assignments) != set(selected):
-        raise ApiError(422, "LOCKER_SELECTION_INVALID", "请为每张已选票券选择柜号")
     order = session.scalar(select(Order).where(Order.order_no == payload.order_no).with_for_update())
     if order is None or order.order_type != "TICKET":
         raise ApiError(404, "TICKET_ORDER_NOT_FOUND", "公共票订单不存在")
@@ -195,19 +270,11 @@ def admit_batch(payload: BatchVerificationRequest, auth: DeskAuth, session: Sess
         raise ApiError(409, "TICKET_NOT_ADMITTABLE", "部分票券已核销或失效，请刷新重选；整批未核销")
     try:
         from app.modules.access.manual_lockers import assign_lockers, assign_lockers_by_zone
-        allocations = {}
         assignments = payload.locker_assignments
         if payload.locker_zones:
             assignments, allocations = assign_lockers_by_zone(session, payload.locker_zones, tickets, auth.role, payload.request_id)
         else:
-            assign_lockers(session, assignments, tickets, auth.role, payload.request_id)
-            if assignments:
-                from app.modules.access.models import Locker
-                lockers = session.scalars(select(Locker).where(Locker.id.in_(list(assignments.values())))).all()
-                by_id = {locker.id: locker for locker in lockers}
-                allocations = {ticket_no: {"id": by_id[locker_id].id, "number": by_id[locker_id].number,
-                                           "zone": by_id[locker_id].zone}
-                               for ticket_no, locker_id in assignments.items() if locker_id in by_id}
+            allocations = assign_lockers(session, assignments, tickets, auth.role, payload.request_id)
         admissions = []
         for ticket_no in selected:
             item_id = sha256(f"bulk:{payload.request_id}:{ticket_no}".encode()).hexdigest()
@@ -223,7 +290,8 @@ def admit_batch(payload: BatchVerificationRequest, auth: DeskAuth, session: Sess
         result["locker_assignments"] = assignments
         if payload.locker_zones:
             result["locker_zones"] = payload.locker_zones
-        result["locker_allocations"] = allocations
+        if allocations:
+            result["locker_allocations"] = allocations
         session.add(AdmissionBatch(request_id=payload.request_id, order_id=order_id,
                                    ticket_nos=selected, result=result))
         session.commit()

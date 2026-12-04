@@ -4,7 +4,7 @@ import { onHide, onShow, onUnload } from "@dcloudio/uni-app"
 import HomeHero from "../../components/HomeHero.vue"
 import JourneyCard from "../../components/JourneyCard.vue"
 import MemberGuideCard from "../../components/MemberGuideCard.vue"
-import { getToken } from "../../utils/session.js"
+import { getToken, redirectToLogin } from "../../utils/session.js"
 import { request } from "../../utils/api.js"
 import { businessPresentation } from "../../utils/business-hours.js"
 import { formatMoney } from "../../utils/money"
@@ -86,9 +86,7 @@ function goMemberAction() {
     goMine()
     return
   }
-  uni.navigateTo({
-    url: "/pages/login/index?returnTo=" + encodeURIComponent("/pages/home/index"),
-  })
+  redirectToLogin("/pages/home/index")
 }
 
 onShow(refreshMember)
@@ -108,9 +106,7 @@ const goMine = () => uni.switchTab({ url: "/pages/mine/index" })
 
 function goRecharge() {
   if (!memberProfile.value) {
-    uni.navigateTo({
-      url: "/pages/login/index?returnTo=" + encodeURIComponent("/pages/home/index"),
-    })
+    redirectToLogin("/pages/home/index")
     return
   }
   goWallet()
@@ -162,13 +158,12 @@ function goRecharge() {
           </view>
           <view class="wallet-scope">
             <text class="scope-symbol">♨</text>
-            <text>温泉 · 点餐通用</text>
+            <text>温泉</text>
           </view>
         </view>
 
         <text class="wallet-caption">当前可用余额</text>
         <text class="wallet-balance" :class="{ 'is-message': isBalanceMessage }">{{ balanceDisplay }}</text>
-        <text v-if="!memberProfile" class="wallet-guest-hint">登录 / 开通会员后，余额两小程序通用</text>
 
         <view class="wallet-footer">
           <view class="wallet-usage">

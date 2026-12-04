@@ -23,7 +23,7 @@ test('unsigned protected requests do not fall back to the shared demo member', a
   reset()
   await assert.rejects(request('/wallet/balance'), error => error.code === 'AUTH_REQUIRED')
   assert.equal(sent.length, 0)
-  assert.match(navigations[0][1], /^\/pages\/login\/index/)
+  assert.deepEqual(navigations, [['switchTab', '/pages/mine/index']])
 })
 
 test('authenticated requests use the actual session and a 401 removes it', async () => {
@@ -34,7 +34,7 @@ test('authenticated requests use the actual session and a 401 removes it', async
   uni.request = options => options.success({ statusCode: 401, data: { code: 'AUTH_INVALID' } })
   await assert.rejects(request('/wallet/balance'), error => error.code === 'AUTH_INVALID')
   assert.equal(getToken(), '')
-  assert.match(navigations[0][1], /login/)
+  assert.deepEqual(navigations, [['switchTab', '/pages/mine/index']])
 })
 
 test('a late 401 from an old session does not discard a newly logged-in session', async () => {
@@ -61,8 +61,7 @@ test('expired or legacy demo credentials cannot unlock member pages', () => {
   assert.equal(guardPage('/pages/private-room/index'), true)
   assert.equal(guardPage('/pages/orders/index'), true)
   assert.equal(guardPage('/pages/wallet/index'), false)
-  assert.match(navigations.pop()[1], /returnTo=%2Fpages%2Fwallet%2Findex/)
-  assert.equal(guardPage('/pages/login/index'), true)
+  assert.deepEqual(navigations.pop(), ['switchTab', '/pages/mine/index'])
   assert.equal(guardPage('/pages/account-info/index'), true)
   assert.equal(guardPage('/pages/home/index'), true)
   assert.equal(guardPage('/pages/mine/index'), true)
@@ -90,12 +89,15 @@ test('return navigation permits only known member pages and handles tabs', () =>
 
 test('the App show event cannot redirect before a deep-linked page is initialized', async () => {
   reset()
-  const { memberPageGuard } = await import('../src/utils/session.js')
+  const { memberPageGuard, takeLoginReturnTo } = await import('../src/utils/session.js')
   globalThis.getCurrentPages = () => []
   assert.equal(typeof memberPageGuard, 'function')
   memberPageGuard.call({ $mpType: 'app' })
   assert.equal(navigations.length, 0)
   globalThis.getCurrentPages = () => [{ route: 'pages/wallet/index', options: { day: '2' } }]
   memberPageGuard.call({ $mpType: 'page' })
-  assert.match(navigations[0][1], /returnTo=%2Fpages%2Fwallet%2Findex%3Fday%3D2/)
+  memberPageGuard.call({ $mpType: 'page' })
+  assert.deepEqual(navigations, [['switchTab', '/pages/mine/index']])
+  assert.equal(takeLoginReturnTo(), '/pages/wallet/index?day=2')
+  assert.equal(takeLoginReturnTo(), '')
 })

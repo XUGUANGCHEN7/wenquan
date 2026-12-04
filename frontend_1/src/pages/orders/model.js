@@ -4,6 +4,7 @@ import { formatMoney } from "../../utils/money.js"
 export const categories = [
   { value: "ALL", label: "全部" }, { value: "TICKET", label: "门票" },
   { value: "PRIVATE", label: "私汤" }, { value: "RECHARGE", label: "储值" },
+  { value: "REFUND", label: "退款" },
 ]
 const types = {
   TICKET: { title: "公共浴池门票", image: "/static/orders/ticket.jpg" },
@@ -69,7 +70,10 @@ export function presentOrder(order, detail) {
 
 export function createOrdersModel({ request, getToken }) {
   const state = reactive({ loading: true, guest: false, error: "", orders: [], details: {}, category: "ALL", expanded: "", exampleMode: false })
-  const visibleOrders = computed(() => state.orders.filter(order => state.category === "ALL" || order.order_type === state.category))
+  const visibleOrders = computed(() => state.orders.filter(order => {
+    if (state.category === "REFUND") return !!order.refund_application || order.status === "REFUNDED"
+    return state.category === "ALL" || order.order_type === state.category
+  }))
   let version = 0
   const pending = new Map()
   const current = (generation, token) => generation === version && token === getToken()

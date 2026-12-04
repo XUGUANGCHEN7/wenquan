@@ -9,6 +9,7 @@ import { formatDateTime, formatMoney, statusText } from "../utils/format"
 import PageHeader from "../components/PageHeader.vue"
 import DataState from "../components/DataState.vue"
 import StatusBadge from "../components/StatusBadge.vue"
+import VerificationHistory from "../components/VerificationHistory.vue"
 import { useAuthStore } from "../stores/auth"
 
 interface VerifyPrivateResult { room_number: string; room_use_id: string; status: string; actual_end_at: string | null; already_verified: boolean }
@@ -16,6 +17,12 @@ interface PrivatePurchase { username: string; start_at: string; end_at: string; 
 interface PurchasePage { items: PrivatePurchase[]; total: number; page: number; page_size: number }
 
 const rooms = ref<RoomBoardItem[]>([])
+const editingCapacity = ref(false)
+const targetTotal = ref<number | "">("")
+const previousTotal = ref(0)
+const capacityBusy = ref(false)
+const capacityError = ref("")
+const capacityNotice = ref("")
 const loading = ref(true)
 const error = ref("")
 const notice = ref("")
@@ -37,6 +44,7 @@ const verification = createPrivateVerification({ lookup: code => api.get<TicketO
   availableRooms: (id, times) => api.get<AssignmentOptions>(`/operations/rooms/bookings/${encodeURIComponent(id)}/available-rooms?${new URLSearchParams({ ...times })}`),
   verify: payload => api.post<VerifyPrivateResult>("/operations/rooms/verify-code", payload) }, requestId)
 const { code: verifyCode, busy: verifyBusy, error: verifyError, notice: verifyNotice, result: verifyResult } = toRefs(verification.state)
+const history = ref<{ refresh: () => Promise<void> } | null>(null)
 onBeforeUnmount(() => { verification.dispose(); purchaseGeneration++ })
 onMounted(() => {
   load(); loadPurchases()
@@ -55,7 +63,7 @@ function formatUseTime(value: string | null | undefined) {
 
 async function verifyPrivate() {
   await verification.confirm()
-  if (verifyResult.value) await Promise.all([load(), loadPurchases()])
+  if (verifyResult.value) await Promise.all([load(), loadPurchases(), history.value?.refresh()])
 }
 
 async function load() {
@@ -70,8 +78,35 @@ async function finishUse(room: RoomBoardItem) {
   if (!room.room_use_id) return
   try {
     await api.post(`/operations/rooms/uses/${room.room_use_id}/finish`, { reason: "前台确认使用结束" })
-    await load()
+    await Promise.all([load(), history.value?.refresh()])
   } catch (cause) { error.value = cause instanceof Error ? cause.message : "操作失败" }
+}
+
+function editCapacity() {
+  previousTotal.value = rooms.value.length
+  targetTotal.value = previousTotal.value
+  capacityError.value = ""
+  capacityNotice.value = ""
+  editingCapacity.value = true
+}
+
+async function saveCapacity() {
+  const total = targetTotal.value
+  if (capacityBusy.value || typeof total !== "number" || !Number.isInteger(total) || total < 0 || total > 999) return
+  capacityBusy.value = true
+  capacityError.value = ""
+  try {
+    await api.put("/operations/rooms/capacity", { total, previous_total: previousTotal.value })
+    editingCapacity.value = false
+    capacityNotice.value = `已保存，私汤房共 ${total} 间。`
+    await load()
+    if (!selectedMaintenanceRoom.value) maintenanceRoom.value = ""
+    if (verification.eligible.value) await verification.refreshRooms()
+  } catch (cause) {
+    capacityError.value = cause instanceof Error ? cause.message : "房间数量保存失败"
+    await load()
+    previousTotal.value = rooms.value.length
+  } finally { capacityBusy.value = false }
 }
 
 async function setMaintenance(enabled: boolean) {
@@ -106,7 +141,6 @@ async function loadPurchases(page = purchasePage.value) {
 
 <template>
   <PageHeader eyebrow="PRIVATE ONSEN VERIFICATION" title="私汤核验与房态" description="扫描购票订单二维码或输入订单编号完成私汤核验；未支付、已使用或冲突订单不会被强行分房。" />
-  <DataState :loading="loading" :error="error" :empty="false" @retry="load">
     <section class="panel private-verification-panel" aria-label="私汤订单核验">
       <div class="panel-head"><h2>私汤订单核验</h2><span>查询订单后核对信息并绑定房间</span></div>
       <form class="private-order-lookup" @submit.prevent="verification.lookup">
@@ -137,7 +171,7 @@ async function loadPurchases(page = purchasePage.value) {
             <p v-if="verification.state.order.refund_application?.status === 'PENDING'" class="form-error order-eligibility-note">退款审核中，暂停核销</p>
             <p v-else-if="verification.state.order.refund_application?.status === 'APPROVED'" class="form-error order-eligibility-note">退款已获批准，暂停核销</p>
             <p v-else-if="verification.state.order.status !== 'PAID'" class="form-error order-eligibility-note">订单尚未支付或已关闭，暂不可核销分房。</p>
-            <p v-else-if="verification.state.order.private_booking?.voucher_status === 'USED'" class="hint order-eligibility-note">该票券已核销，请在下方房态中查看对应房间。</p>
+            <p v-else-if="verification.state.order.private_booking?.voucher_status === 'USED'" class="hint order-eligibility-note">该票券已核销，可在下方历史核验记录中查询对应房间。</p>
           </section>
           <section class="private-room-selection" aria-label="使用时间与房间">
             <h3>使用时间与房间</h3>
@@ -174,6 +208,21 @@ async function loadPurchases(page = purchasePage.value) {
       </div>
       <p v-else class="hint private-order-empty">{{ verification.state.lookupBusy ? '正在读取订单信息…' : '扫码或输入订单号查询，核对订单并选择房间后确认核销。' }}</p>
     </section>
+  <DataState :loading="loading" :error="error" :empty="false" @retry="load">
+    <section class="panel room-capacity-panel" aria-label="私汤房态">
+      <div class="panel-head">
+        <h2>私汤房态 · 共 {{ rooms.length }} 间</h2>
+        <button v-if="auth.role === 'admin' && !editingCapacity" type="button" class="button secondary compact" @click="editCapacity">编辑房间数量</button>
+      </div>
+      <form v-if="editingCapacity && auth.role === 'admin'" class="capacity-form" @submit.prevent="saveCapacity">
+        <label>房间总数量<input v-model.number="targetTotal" type="number" min="0" max="999" step="1" required :disabled="capacityBusy" /></label>
+        <button class="button primary compact" :disabled="capacityBusy || targetTotal === previousTotal">{{ capacityBusy ? '正在保存…' : '保存数量' }}</button>
+        <button type="button" class="button secondary compact" :disabled="capacityBusy" @click="editingCapacity = false">取消</button>
+        <p v-if="typeof targetTotal === 'number' && targetTotal >= 0 && targetTotal < rooms.length" class="hint">将从最大房号开始移出 {{ rooms.length - targetTotal }} 间，保留历史记录。</p>
+        <p v-if="capacityError" class="form-error" role="alert">{{ capacityError }}</p>
+      </form>
+      <p v-if="capacityNotice" class="success-note" role="status">{{ capacityNotice }}</p>
+    </section>
     <div class="room-board">
       <article v-for="room in rooms" :key="room.id" class="room-tile" :data-status="room.status">
         <div class="room-tile-head"><strong>{{ room.number }}</strong><StatusBadge :status="room.status" /></div>
@@ -209,10 +258,30 @@ async function loadPurchases(page = purchasePage.value) {
       <div v-if="purchasesTotal > purchasePageSize" class="purchase-pagination"><button type="button" class="button secondary compact" :disabled="purchaseBusy || purchasePage <= 1" @click="loadPurchases(purchasePage - 1)">上一页</button><span>第 {{ purchasePage }} / {{ Math.ceil(purchasesTotal / purchasePageSize) }} 页</span><button type="button" class="button secondary compact" :disabled="purchaseBusy || purchasePage * purchasePageSize >= purchasesTotal" @click="loadPurchases(purchasePage + 1)">下一页</button></div>
     </section>
   </DataState>
+  <!-- @vue-generic {import('../api/types').PrivateVerificationRecord} -->
+  <VerificationHistory ref="history" class="private-history-panel" title="私汤历史核验记录" endpoint="/operations/rooms/verification-history" v-slot="{ items }">
+    <table>
+      <thead><tr><th>核验时间（北京时间）</th><th>订单号</th><th>预留手机号</th><th>房号</th><th>使用时段</th><th>使用状态</th></tr></thead>
+      <tbody>
+        <tr v-for="item in items" :key="item.id">
+          <td>{{ formatDateTime(item.verified_at, "Asia/Shanghai") }}</td>
+          <td class="mono">{{ item.order_no }}</td>
+          <td class="mono">{{ item.contact_phone || "—" }}</td>
+          <td>{{ item.room_number }}</td>
+          <td>{{ formatUseTime(item.actual_start_at) }} 至 {{ formatUseTime(item.actual_end_at) }}</td>
+          <td><StatusBadge :status="item.status" /></td>
+        </tr>
+      </tbody>
+    </table>
+  </VerificationHistory>
 </template>
 
 <style scoped>
-.private-verification-panel, .room-maintenance-panel, .private-purchases-panel { margin: 0 var(--space-9) var(--space-6); min-width: 0; }
+.private-verification-panel, .private-history-panel, .room-maintenance-panel, .private-purchases-panel, .room-capacity-panel { margin: 0 var(--space-9) var(--space-6); min-width: 0; }
+.room-capacity-panel .panel-head { margin-bottom: 0; flex-wrap: wrap; }
+.capacity-form { display: flex; align-items: end; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-4); }
+.capacity-form label { display: grid; gap: var(--space-2); }
+.capacity-form p { flex-basis: 100%; margin: 0; }
 .private-verification-panel > .panel-head { flex-wrap: wrap; }
 .maintenance-actions, .purchase-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .purchase-pagination { justify-content: flex-end; margin-top: var(--space-4); color: var(--muted); font-size: 13px; }
@@ -252,7 +321,7 @@ async function loadPurchases(page = purchasePage.value) {
   .private-room-selection { padding: var(--space-6) 0 0; border-left: 0; border-top: 1px solid var(--line); }
 }
 @media (max-width: 700px) {
-  .private-verification-panel, .room-maintenance-panel, .private-purchases-panel { margin-inline: var(--space-5); }
+  .private-verification-panel, .private-history-panel, .room-maintenance-panel, .private-purchases-panel, .room-capacity-panel { margin-inline: var(--space-5); }
   .private-order-lookup { flex-wrap: wrap; }
   .private-order-lookup label { flex-basis: 100%; }
   .private-verification-footer > button { width: 100%; }

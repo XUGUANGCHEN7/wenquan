@@ -40,14 +40,13 @@ def assign_lockers_by_zone(session, zones, tickets, operator, request_id):
             last_key = _number_key(last_number)
             available[zone] = ([row for row in candidates if _number_key(row.number) > last_key]
                                + [row for row in candidates if _number_key(row.number) <= last_key])
-    assignments, allocations = {}, {}
+    assignments = {}
     last_allocated = {}
     for ticket_no in sorted(zones):
         locker = available[zones[ticket_no]].pop(0)
         assignments[ticket_no] = locker.id
-        allocations[ticket_no] = {"id": locker.id, "number": locker.number, "zone": locker.zone}
         last_allocated[locker.zone] = locker.number
-    assign_lockers(session, assignments, tickets, operator, request_id)
+    allocations = assign_lockers(session, assignments, tickets, operator, request_id)
     for zone, last_number in last_allocated.items():
         if cursors[zone] is None:
             session.add(LockerAllocationCursor(zone=zone, last_number=last_number))
@@ -72,6 +71,8 @@ def assign_lockers(session, assignments, tickets, operator, request_id):
         session.add(ManualLockerUse(id=new_id("mlu"), locker_id=locker_id, ticket_id=ticket.id))
         audit(session, actor=operator, action="MANUAL_LOCKER_ASSIGNED", entity_type="locker", entity_id=locker_id,
               before="FREE", after="IN_USE", reason=f"票券 {ticket_no}", request_id=request_id)
+    return {ticket_no: {"id": locker_id, "number": lockers[locker_id].number, "zone": lockers[locker_id].zone}
+            for ticket_no, locker_id in assignments.items()}
 
 
 def finish_locker(session, locker_id, reason, operator, request_id, expected_use_id):

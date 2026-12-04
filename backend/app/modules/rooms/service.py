@@ -1,6 +1,6 @@
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
@@ -20,10 +20,59 @@ ACTIVE_BOOKING_STATES = ("CONFIRMED", "IN_USE")
 
 class RoomService:
     @staticmethod
+    def resize(session: Session, total: int, *, previous_total: int | None, operator: str, request_id: str):
+        from app.modules.dining.models import RoomQrCode
+
+        rooms = session.scalars(select(Room).order_by(func.length(Room.number), Room.number).with_for_update()).all()
+        current = [room for room in rooms if room.in_inventory]
+        before = len(current)
+        if total == before:
+            return
+        if previous_total is not None and before != previous_total:
+            raise ApiError(409, "ROOM_COUNT_CHANGED", "房间总数已被修改，请刷新房态后重试")
+        if total < before:
+            withdrawn = current[total:]
+            ids = [room.id for room in withdrawn]
+            now = utcnow()
+            busy = set(session.scalars(select(PrivateBooking.internal_room_id).where(
+                PrivateBooking.internal_room_id.in_(ids),
+                or_(PrivateBooking.status.in_((*ACTIVE_BOOKING_STATES, "CONFLICT")),
+                    and_(PrivateBooking.status == "HELD", PrivateBooking.expires_at > now))).with_for_update()))
+            busy.update(session.scalars(select(RoomUse.room_id).where(
+                RoomUse.room_id.in_(ids), RoomUse.status != "COMPLETED")))
+            busy.update(session.scalars(select(RoomBlock.room_id).where(
+                RoomBlock.room_id.in_(ids), RoomBlock.end_at > now)))
+            blocked = [room.number for room in withdrawn if room.id in busy or not room.active]
+            if blocked:
+                raise ApiError(409, "ROOM_COUNT_CONFLICT",
+                               f"{'、'.join(blocked)} 号房存在预约、使用、维修或占用记录，暂不能缩减")
+            for room in withdrawn:
+                room.in_inventory = False
+        else:
+            remaining = total - before
+            restore = [room for room in rooms if not room.in_inventory][:remaining]
+            for room in restore:
+                room.in_inventory = True
+            existing = {room.number for room in rooms}
+            next_number = 1
+            for _ in range(remaining - len(restore)):
+                while f"{next_number:02d}" in existing:
+                    next_number += 1
+                number = f"{next_number:02d}"
+                room = Room(id=f"room-{number}", number=number)
+                session.add(room)
+                session.flush()
+                session.add(RoomQrCode(id=f"qr-{number}", room_id=room.id, code=f"ROOM-{number}"))
+                next_number += 1
+        audit(session, actor=operator, action="ROOM_CAPACITY_CHANGED", entity_type="room_inventory",
+              entity_id="private", before=str(before), after=str(total), reason="调整私汤房间总数",
+              request_id=request_id)
+
+    @staticmethod
     def set_maintenance(session: Session, room_id: str, *, enabled: bool, operator: str,
                         reason: str, request_id: str) -> Room:
         room = session.get(Room, room_id, with_for_update=True)
-        if room is None:
+        if room is None or not room.in_inventory:
             raise ApiError(404, "ROOM_NOT_FOUND", "房间不存在")
         changed = room.active != (not enabled)
         room.active = not enabled
@@ -115,7 +164,8 @@ class RoomService:
     @staticmethod
     def _candidates(session: Session, start: datetime, end: datetime, *, lock: bool,
                     exclude_booking_id: str | None = None) -> list[Room]:
-        statement = select(Room).where(Room.active.is_(True)).order_by(Room.number)
+        statement = select(Room).where(Room.in_inventory.is_(True), Room.active.is_(True)).order_by(
+            func.length(Room.number), Room.number)
         if lock:
             statement = statement.with_for_update()
         rooms = session.scalars(statement).all()

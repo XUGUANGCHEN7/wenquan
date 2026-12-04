@@ -26,6 +26,42 @@ def activate_room(db, member_id="member-dining", slot=0):
     return booking, use
 
 
+def test_private_dining_requires_a_current_use_and_an_available_room(client, db):
+    from app.modules.common import utcnow
+    from app.modules.rooms.models import Room, RoomBlock, RoomUse
+
+    path = "/api/v1/dining"
+    payload = {"room_code": "ROOM-01", "items": [{"menu_item_id": "menu-noodles", "quantity": 1}]}
+
+    def check(expected):
+        rooms = {room["room_code"]: room["can_order"] for room in client.get(f"{path}/rooms").json()}
+        assert rooms["ROOM-01"] is expected
+        assert rooms["ROOM-02"] is False
+        assert client.get(f"{path}/room-context/ROOM-01").json()["can_order"] is expected
+        result = client.post(f"{path}/orders", json=payload)
+        assert result.status_code == (201 if expected else 409), result.text
+        if not expected:
+            assert result.json()["code"] == "ROOM_NOT_AVAILABLE"
+
+    check(True)
+    room = db.get(Room, "room-01")
+    room.active = False
+    db.commit()
+    check(False)
+    room.active = True
+    now = utcnow()
+    block = RoomBlock(id="dining-maintenance", room_id=room.id, kind="MAINTENANCE",
+                      reason="test", start_at=now - timedelta(minutes=1), end_at=now + timedelta(minutes=1))
+    db.add(block)
+    db.commit()
+    check(False)
+    db.delete(block)
+    use = db.get(RoomUse, "room-use-demo")
+    use.actual_end_at = utcnow()
+    db.commit()
+    check(False)
+
+
 def test_visitor_payment_queues_once_with_server_price_snapshot(db):
     from app.modules.dining.models import FoodOrder, MenuItem
     from app.modules.dining.service import DiningService

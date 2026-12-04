@@ -9,13 +9,17 @@
     {
       "path": "pages/room/index",
       "style": {
-        "navigationBarTitleText": "蜀道温泉点餐"
+        "navigationBarTitleText": "蜀道温泉点餐",
+        "navigationStyle": "custom",
+        "backgroundColor": "#F7F3E5"
       }
     },
     {
       "path": "pages/merchant/index",
       "style": {
-        "navigationBarTitleText": "商家详情"
+        "navigationBarTitleText": "商家详情",
+        "navigationStyle": "custom",
+        "backgroundColor": "#F7F3E5"
       }
     },
     {
@@ -27,10 +31,9 @@
     {
       "path": "pages/orders/index",
       "style": {
-        "navigationBarTitleText": "订单"
+        "navigationBarTitleText": "我的点餐订单"
       }
     },
-    { "path": "pages/login/index", "style": { "navigationBarTitleText": "会员登录" } },
     {
       "path": "pages/mine/index",
       "style": {

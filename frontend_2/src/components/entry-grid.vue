@@ -1,7 +1,7 @@
 <script setup>
 defineProps({
   items: { type: Array, default: () => [] },
-  columns: { type: Number, default: 3 },
+  columns: { type: Number, default: 4 },
 })
 const emit = defineEmits(["select"])
 </script>
@@ -15,14 +15,16 @@ const emit = defineEmits(["select"])
       hover-class="entry-item-pressed"
       @tap="emit('select', item.key)"
     >
-      <view class="entry-icon"><wd-icon :name="item.icon" size="40rpx" /></view>
+      <view class="entry-icon" :class="'entry-icon--' + item.icon">
+        <wd-icon :name="item.icon" size="42rpx" />
+      </view>
       <text>{{ item.label }}</text>
     </button>
   </view>
 </template>
 
 <style scoped>
-.entry-grid { display: grid; gap: 8rpx; margin-top: 24rpx; }
+.entry-grid { display: grid; gap: 8rpx; margin-top: 26rpx; }
 .entry-item {
   min-width: 0;
   margin: 0;
@@ -30,11 +32,11 @@ const emit = defineEmits(["select"])
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 13rpx;
+  gap: 14rpx;
   border-radius: 16rpx;
   background: transparent;
   color: var(--sn-ink);
-  font-size: 20rpx;
+  font-size: 21rpx;
   line-height: 1.5;
 }
 .entry-item::after { border: 0; }
@@ -42,11 +44,16 @@ const emit = defineEmits(["select"])
   display: flex;
   justify-content: center;
   align-items: center;
-  width: 68rpx;
-  height: 68rpx;
+  width: 70rpx;
+  height: 70rpx;
   border-radius: 22rpx;
   color: var(--sn-green);
   background: var(--sn-green-mist);
+}
+.entry-icon--plus-circle,
+.entry-icon--rotate-left {
+  color: #246b61;
+  background: #f0f3eb;
 }
 .entry-item-pressed { background: #f2f4ec; }
 </style>

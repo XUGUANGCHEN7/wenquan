@@ -12,12 +12,13 @@ test("member uni-app contains only member, ticket and private-room pages", () =>
   assert.deepEqual(pages.pages.map((page) => page.path), [
     "pages/home/index", "pages/tickets/index", "pages/private-room/index",
     "pages/orders/index", "pages/orders/detail", "pages/mine/index", "pages/wallet/index",
-    "pages/login/index", "pages/account-info/index", "pages/member-service/index", "pages/wallet/transactions",
+    "pages/account-info/index", "pages/member-service/index", "pages/wallet/transactions",
   ])
   for (const page of pages.pages) {
     assert.ok(fs.existsSync(path.join(src, `${page.path}.vue`)), `${page.path}.vue`)
   }
   assert.ok(!pages.pages.some((page) => page.path.includes("menu") || page.path.includes("merchants")))
+  assert.ok(!fs.existsSync(path.join(src, "pages/login/index.vue")))
   assert.equal(pages.tabBar.list.length, 3)
 })
 

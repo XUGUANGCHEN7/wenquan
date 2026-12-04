@@ -19,6 +19,26 @@ export interface RoomBoardItem {
   actual_end_at: string | null
 }
 
+export interface TicketVerificationRecord {
+  id: string
+  verified_at: string
+  order_no: string
+  contact_phone: string | null
+  category: string
+  locker_number: string | null
+}
+
+export interface PrivateVerificationRecord {
+  id: string
+  verified_at: string | null
+  order_no: string
+  contact_phone: string | null
+  room_number: string
+  actual_start_at: string
+  actual_end_at: string
+  status: string
+}
+
 export interface FoodOrder extends Order {
   id: string
   food_order_id: string

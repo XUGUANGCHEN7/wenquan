@@ -3,8 +3,8 @@ import { ref } from "vue"
 import { onShow, onHide } from "@dcloudio/uni-app"
 import config from "../../config"
 import EntryGrid from "../../components/entry-grid.vue"
-import { getToken, resumeAfterLogin } from "../../utils/session.js"
-import { request, loginMember, showError } from "../../utils/api"
+import { getToken, saveSession, resumeAfterLogin, safeMemberTarget } from "../../utils/session.js"
+import { request, loginMemberPreview, showError } from "../../utils/api"
 import { formatMoney } from "../../utils/money"
 
 const loggedIn = ref(false)
@@ -13,13 +13,19 @@ const balance = ref(null)
 const loading = ref(false)
 const profileError = ref("")
 const balanceError = ref("")
-const devBusy = ref(false)
+const loginBusy = ref(false)
 const loginError = ref("")
+const registrationToken = ref("")
+const nickname = ref("")
+const consent = ref(false)
+const memberCenter = "/pages/mine/index"
+let returnTo = memberCenter
 let generation = 0
+let pageVisible = false
 const orderEntries = [
-  { key: "DINING", label: "点餐订单", icon: "ordered-list" },
-  { key: "RECHARGE", label: "储值记录", icon: "history" },
-  { key: "REFUND", label: "退款记录", icon: "history" },
+  { key: "DINING", label: "点餐订单", icon: "file" },
+  { key: "RECHARGE", label: "储值记录", icon: "plus-circle" },
+  { key: "REFUND", label: "退款记录", icon: "rotate-left" },
 ]
 const serviceEntries = [
   { key: "profile", label: "个人信息", icon: "user" },
@@ -28,8 +34,19 @@ const serviceEntries = [
   { key: "notice", label: "预约须知", icon: "question-circle" },
   { key: "about", label: "关于我们", icon: "info-circle" },
 ]
-onShow(loadProfile)
-onHide(() => { generation++ })
+onShow(() => {
+  pageVisible = true
+  const target = uni.getStorageSync("dining_member_return")
+  if (target) {
+    returnTo = safeMemberTarget(target)
+    uni.removeStorageSync("dining_member_return")
+  }
+  return loadProfile()
+})
+onHide(() => {
+  pageVisible = false
+  generation++
+})
 async function loadProfile() {
   const version = ++generation
   const token = getToken()
@@ -51,23 +68,98 @@ async function loadProfile() {
   else balanceError.value = wallet.status === "rejected" ? wallet.reason.message : "余额读取失败，请重试"
   loading.value = false
 }
-async function goLogin(target = "/pages/mine/index") {
-  if (devBusy.value) return
-  devBusy.value = true
+function scrollToLoginCard() {
+  if (pageVisible) uni.pageScrollTo?.({ selector: ".member-login-card", duration: 0 })
+}
+function cancelRegistration() {
+  registrationToken.value = ""
+  consent.value = false
+  nickname.value = ""
+  loginError.value = ""
+  returnTo = memberCenter
+}
+async function completeLogin(result) {
+  saveSession(result)
+  const target = returnTo
+  cancelRegistration()
+  if (!pageVisible) return
+  if (target.split("?")[0] === memberCenter) await loadProfile()
+  else resumeAfterLogin(target)
+}
+async function goLogin(target = returnTo) {
+  if (loginBusy.value) return
+  returnTo = safeMemberTarget(target)
+  if (registrationToken.value) {
+    scrollToLoginCard()
+    return
+  }
+  loginBusy.value = true
   loginError.value = ""
   try {
-    if (!uni.getStorageSync("dining_member_return")) uni.setStorageSync("dining_member_return", target)
-    await loginMember()
-    const destination = uni.getStorageSync("dining_member_return") || target
-    uni.removeStorageSync("dining_member_return")
-    await loadProfile()
-    if (destination !== "/pages/mine/index") resumeAfterLogin(destination)
-  } catch (reason) { if (reason.code !== 'AUTH_REQUIRED') { loginError.value = reason.message || "会员登录失败"; showError(reason) } }
-  finally { devBusy.value = false }
+    const result = await new Promise((resolve, reject) => uni.login({ provider: "weixin", success: resolve, fail: reject }))
+    if (!result.code) throw new Error("未取得微信登录凭证，请重试")
+    const login = await request("/auth/wechat/login?client=dining", { method: "POST", auth: false, data: { code: result.code } })
+    if (login.status === "AUTHENTICATED") await completeLogin(login)
+    else if (login.status === "REGISTER_REQUIRED") {
+      registrationToken.value = login.registration_token
+      scrollToLoginCard()
+    } else throw new Error("登录状态异常，请重新登录")
+  } catch (error) {
+    loginError.value = error?.message || error?.errMsg || "微信登录失败，请重新尝试"
+    scrollToLoginCard()
+  } finally { loginBusy.value = false }
 }
-function copyMemberNo() {
-  if (!loggedIn.value || !profile.value?.member_no) return
-  uni.setClipboardData({ data: String(profile.value.member_no) })
+async function register(event) {
+  if (loginBusy.value || !consent.value || !registrationToken.value) return
+  const detail = event.detail
+  const phoneCode = detail?.code
+  if (!phoneCode) {
+    const message = typeof detail?.errMsg === "string" ? detail.errMsg.trim() : ""
+    if (/\buser (?:deny|cancel)\b/i.test(message)) {
+      loginError.value = "你已取消手机号授权，可再次点击授权"
+      return
+    }
+    loginError.value = "微信未返回手机号授权凭证，请重试"
+    if (config.memberDevPreview) {
+      const diagnostics = [
+        Number.isInteger(detail?.errno) ? "errno " + detail.errno : "",
+        message.slice(0, 120),
+      ].filter(Boolean)
+      if (diagnostics.length) loginError.value += "（" + diagnostics.join("，") + "）"
+    }
+    return
+  }
+  loginBusy.value = true
+  loginError.value = ""
+  try {
+    const result = await request("/auth/wechat/register?client=dining", {
+      method: "POST",
+      auth: false,
+      data: {
+        registration_token: registrationToken.value, phone_code: phoneCode,
+        nickname: nickname.value.trim(), consent: true, link_existing: true,
+      },
+    })
+    await completeLogin(result)
+  } catch (error) {
+    loginError.value = error.message || "注册未完成，请重新微信登录后再授权"
+    registrationToken.value = ""
+    consent.value = false
+  } finally { loginBusy.value = false }
+}
+const updateNickname = event => { nickname.value = event.detail.value }
+function showAgreement() {
+  uni.navigateTo({ url: "/pages/account-info/index?document=agreement" })
+}
+function showPhoneInfo() {
+  uni.navigateTo({ url: "/pages/account-info/index" })
+}
+function showPrivacy() {
+  if (typeof wx !== "undefined" && typeof wx.openPrivacyContract === "function") {
+    wx.openPrivacyContract({ fail: showPhoneInfo })
+    return
+  }
+  showPhoneInfo()
 }
 function goOrders(filter = "ALL") {
   if (filter === "DINING") return goDiningOrders()
@@ -85,7 +177,17 @@ function goService(key) {
   if (["profile", "security"].includes(key) && !getToken()) { return goLogin(url) }
   uni.navigateTo({ url })
 }
-function devLogin() { return goLogin() }
+async function devLogin() {
+  if (!config.memberDevPreview || loginBusy.value) return
+  loginBusy.value = true
+  loginError.value = ""
+  try {
+    await completeLogin(await loginMemberPreview())
+  } catch (error) {
+    loginError.value = error.message || "开发预览登录失败"
+    showError(error)
+  } finally { loginBusy.value = false }
+}
 function goDiningOrders() {
   uni.setStorageSync("dining_order_filter", "ALL")
   uni.switchTab({ url: "/pages/orders/index" })
@@ -97,14 +199,17 @@ function goDiningOrders() {
       <image class="member-header-bg" src="/static/mine/member-header.jpg" mode="aspectFill" />
       <view class="member-header-shade" />
       <text class="member-brand">♨ 蜀道温泉点餐</text>
-      <view class="member-profile" @tap="loggedIn ? goService('profile') : goLogin()">
+      <view class="member-profile" :class="{ 'guest-profile': !loggedIn }" @tap="loggedIn ? goService('profile') : goLogin()">
         <image class="member-avatar" :src="profile?.avatar_url || '/static/mine/default-avatar.png'" mode="aspectFill" />
         <view class="member-profile-copy">
-          <view class="member-name-row"><text class="member-name">{{ loggedIn ? loading ? '正在读取会员信息…' : profile?.nickname || '会员' : '欢迎来到蜀道温泉点餐' }}</text><text v-if="loggedIn" class="member-badge">会员</text></view>
-          <view v-if="loggedIn && profile?.member_no" class="member-number" @tap.stop="copyMemberNo"><text>会员号：{{ profile.member_no }}</text><text>复制</text></view>
-          <text class="member-welcome">{{ loggedIn ? '欢迎回来，畅享蜀道温泉点餐服务' : '登录后享受会员服务' }}</text>
+          <view class="member-name-row">
+            <text class="member-name">{{ loggedIn ? loading ? '正在读取会员信息…' : profile?.nickname || '会员' : '登录 / 注册' }}</text>
+            <text v-if="loggedIn" class="member-badge">会员</text>
+            <wd-icon v-else name="arrow-right" size="24rpx" color="#fff" aria-hidden="true" />
+          </view>
+          <text class="member-welcome">{{ loggedIn ? '欢迎回来，畅享蜀道温泉点餐服务' : '登录后享受蜀南温泉会员服务' }}</text>
         </view>
-        <text class="profile-arrow">›</text>
+        <text v-if="loggedIn" class="profile-arrow">›</text>
       </view>
     </view>
     <view class="mine-content">
@@ -120,13 +225,46 @@ function goDiningOrders() {
         </view>
       </view>
       <view v-else class="member-login-card">
-        <text class="login-title">开启你的温泉会员之旅</text><text class="login-description">登录后查看会员余额、订单与票券；未登录也可扫码点餐</text>
-        <button class="recharge-button" :loading="devBusy" :disabled="devBusy" @tap="goLogin()">{{ config.development ? "开发预览：绑定演示会员" : "会员登录与绑定" }}</button>
-        <text v-if="config.development" class="dev-hint">仅用于开发预览，绑定演示会员；未登录也可扫码点餐</text>
+        <view v-if="registrationToken" class="member-registration">
+          <text class="registration-title">验证手机号</text>
+          <text class="registration-hint">首次登录需授权手机号。如已在购票小程序注册，验证同一手机号可关联原会员账户。</text>
+          <input
+            class="registration-nickname"
+            type="nickname"
+            :value="nickname"
+            maxlength="80"
+            placeholder="昵称（选填）"
+            @input="updateNickname"
+            @blur="updateNickname"
+          />
+          <checkbox-group class="registration-consent" @change="consent = $event.detail.value.includes('agree')">
+            <label><checkbox value="agree" :checked="consent" color="#246B61" />我同意验证手机号并关联本人已有会员账户</label>
+          </checkbox-group>
+          <text class="login-terms-link registration-link" @tap="showPhoneInfo">《手机号使用说明》</text>
+          <button v-if="consent" class="wechat-login-button registration-submit" open-type="getPhoneNumber" :loading="loginBusy" :disabled="loginBusy" @getphonenumber="register">授权手机号并登录</button>
+          <button v-else class="wechat-login-button registration-submit" disabled>授权手机号并登录</button>
+          <button class="registration-cancel" :disabled="loginBusy" @tap="cancelRegistration">暂不注册</button>
+        </view>
+        <template v-else>
+          <button class="wechat-login-button" :loading="loginBusy" :disabled="loginBusy" @tap="goLogin()">
+            <view class="wechat-login-icon" aria-hidden="true">
+              <view class="wechat-login-bubble bubble-back" />
+              <view class="wechat-login-bubble bubble-front" />
+            </view>
+            <text>{{ loginBusy ? '正在登录…' : '微信快捷登录' }}</text>
+          </button>
+          <template v-if="config.memberDevPreview">
+            <button class="dev-login-button" :disabled="loginBusy" @tap="devLogin">开发预览：直接进入</button>
+            <text class="dev-hint">仅开发环境使用</text>
+          </template>
+          <view class="login-terms">
+            <text>登录前请阅读</text><text class="login-terms-link" @tap="showAgreement">《用户协议》</text><text>与</text><text class="login-terms-link" @tap="showPrivacy">《隐私政策》</text>
+          </view>
+        </template>
         <text v-if="loginError" class="member-error">{{ loginError }}</text>
       </view>
       <view class="member-white-card">
-        <view class="member-card-head"><text>我的订单</text><button @tap="goOrders('ALL')">全部订单 ›</button></view>
+        <view class="member-card-head"><text>我的订单</text></view>
         <entry-grid :items="orderEntries" :columns="3" @select="goOrders" />
       </view>
       <view class="member-white-card">
