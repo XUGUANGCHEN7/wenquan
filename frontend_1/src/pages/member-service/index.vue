@@ -26,10 +26,6 @@ async function loadProfile() {
   finally { loading.value = false }
 }
 function phoneInfo() { uni.navigateTo({ url: "/pages/account-info/index" }) }
-function copyMemberNo() {
-  if (!getToken() || !profile.value?.member_no) return
-  uni.setClipboardData({ data: String(profile.value.member_no) })
-}
 async function logout() {
   if (loggingOut.value) return
   loggingOut.value = true
@@ -51,12 +47,18 @@ async function logout() {
       <text v-if="loading" class="service-copy">正在加载会员资料…</text>
       <view v-else-if="error"><text class="service-error">{{ error }}</text><button @tap="loadProfile">重新加载</button></view>
       <template v-else-if="section === 'profile'">
-        <view class="info-row"><text>会员号</text><view class="member-number-value"><text>{{ profile?.member_no || '暂未获取' }}</text><button v-if="profile?.member_no" class="copy-number" @tap="copyMemberNo">复制</button></view></view>
+        <view class="info-row"><text>会员号</text><text>{{ profile?.member_no || '暂未获取' }}</text></view>
         <view class="info-row"><text>昵称</text><text>{{ profile?.nickname || '未设置' }}</text></view>
         <view class="info-row"><text>手机号</text><text>{{ profile?.phone_masked || '未提供' }}</text></view>
-        <view class="info-row"><text>会员身份</text><text>会员</text></view>
-        <text class="service-copy">资料修改、手机号变更请联系园区前台核验处理。</text>
-        <button class="light-button" @tap="phoneInfo">查看手机号使用说明</button>
+        <button
+          class="profile-logout-button"
+          hover-class="profile-logout-pressed"
+          :hover-start-time="0"
+          :hover-stay-time="120"
+          :disabled="loggingOut"
+          :loading="loggingOut"
+          @tap="logout"
+        >退出登录</button>
       </template>
       <template v-else-if="section === 'security'">
         <view class="info-row"><text>当前手机号</text><text>{{ profile?.phone_masked || '未提供' }}</text></view>
@@ -89,8 +91,24 @@ async function logout() {
 .service-copy { display: block; margin: 22rpx 0; font-size: 26rpx; line-height: 1.9; color: #687a70; }
 .info-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 24rpx; padding: 24rpx 0; border-bottom: 1rpx solid #eee9df; font-size: 26rpx; }
 .info-row > text:last-child { max-width: 70%; text-align: right; overflow-wrap: anywhere; }
-.member-number-value { display:flex;align-items:center;gap:18rpx;max-width:70%; }
-.copy-number { margin:0;padding:0 14rpx;font-size:24rpx;line-height:1.8;color:#246b61;background:#edf4ee;border-radius:8rpx; }
+.profile-logout-button {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 84rpx;
+  margin: 26rpx 0 0;
+  padding: 0;
+  border: 1rpx solid #E9D7D2;
+  border-radius: 16rpx;
+  background: #fff;
+  color: #B45E52;
+  font-size: 28rpx;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.profile-logout-button.profile-logout-pressed { background: #fff6f5; }
 .light-button,.logout-button { margin-top: 26rpx; border-radius: 18rpx; font-size: 26rpx; }
 .light-button { color: #246b61; background: #edf4ee; }
 .logout-button { color: #a34a34; background: #fff5ef; }

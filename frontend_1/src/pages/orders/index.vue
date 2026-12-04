@@ -13,18 +13,19 @@ const refundTarget = ref("")
 const refundReason = ref("")
 const refundBusy = ref(false)
 const refundError = ref("")
-const memberFilter = ref("")
-const voucherLoading = computed(() => memberFilter.value === "VOUCHERS" && Object.values(state.details).some(detail => detail.loading))
+const vouchersOnly = ref(false)
+const voucherLoading = computed(() => vouchersOnly.value && Object.values(state.details).some(detail => detail.loading))
 const cards = computed(() => model.visibleOrders.value.map(order => ({
   ...presentOrder(order, state.details[order.order_no]?.data),
   detail: state.details[order.order_no],
-})).filter(order => memberFilter.value === "REFUND" ? !!order.refund_application || order.status === "REFUNDED" : memberFilter.value === "VOUCHERS" ? order.statusKey === "UNUSED" : true))
+})).filter(order => !vouchersOnly.value || order.statusKey === "UNUSED"))
 onShow(() => {
   const filter = uni.getStorageSync("member_order_filter")
-  if (["ALL", "TICKET", "PRIVATE", "RECHARGE", "REFUND", "VOUCHERS"].includes(filter)) {
+  const isCategory = categories.some(category => category.value === filter)
+  if (isCategory || filter === "VOUCHERS") {
     uni.removeStorageSync("member_order_filter")
-    memberFilter.value = ["REFUND", "VOUCHERS"].includes(filter) ? filter : ""
-    state.category = ["TICKET", "PRIVATE", "RECHARGE"].includes(filter) ? filter : "ALL"
+    selectCategory(isCategory ? filter : "ALL")
+    vouchersOnly.value = filter === "VOUCHERS"
   }
   return state.exampleMode ? loadExamples() : model.load()
 })
@@ -32,7 +33,7 @@ onHide(model.invalidate)
 onUnload(model.invalidate)
 
 function selectCategory(value) {
-  memberFilter.value = ""
+  vouchersOnly.value = false
   state.category = value
   state.expanded = ""
 }
@@ -68,7 +69,7 @@ function goDetails(order) {
 
 <template>
   <view class="page orders-page">
-    <view v-if="memberFilter" class="orders-member-filter"><text>{{ memberFilter === 'REFUND' ? '退款记录' : '我的卡券 · 待使用' }}</text><button @tap="selectCategory('ALL')">查看全部订单</button></view>
+    <view v-if="vouchersOnly" class="orders-member-filter"><text>我的卡券 · 待使用</text><button @tap="selectCategory('ALL')">查看全部订单</button></view>
 
     <view class="orders-tabs">
       <button
@@ -94,6 +95,9 @@ function goDetails(order) {
       <text class="orders-empty-title sn-serif">订单暂时未能加载</text>
       <text class="orders-empty-copy">{{ state.error }}</text>
       <button class="orders-primary" @tap="model.load">重新加载</button>
+    </view>
+    <view v-else-if="cards.length === 0 && state.category === 'REFUND'" class="orders-empty">
+      <text class="orders-empty-title sn-serif">暂无退款记录</text>
     </view>
     <view v-else-if="cards.length === 0" class="orders-empty">
       <text class="orders-empty-title sn-serif">{{ state.orders.length ? '暂无此类订单' : '还没有订单' }}</text>

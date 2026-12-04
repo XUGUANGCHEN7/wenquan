@@ -1,6 +1,18 @@
+<script setup>
+import { ref } from "vue"
+import { onLoad } from "@dcloudio/uni-app"
+
+const agreement = ref(false)
+onLoad(options => {
+  agreement.value = options.document === "agreement"
+  if (agreement.value) uni.setNavigationBarTitle({ title: "用户协议" })
+})
+</script>
+
 <template>
   <view class="info-page">
-    <text class="title">手机号使用说明</text>
+    <text class="title">{{ agreement ? "用户协议" : "手机号使用说明" }}</text>
+    <text v-if="agreement">会员可在小程序中使用公共浴池购票、私汤预约、储值余额查询、订单与票券查询服务。预约库存、价格和时间以预约页面及服务端最终确认为准。</text>
     <text>购票与点餐小程序共用会员号。你明确同意关联并通过微信手机号授权核验后，可关联本人在另一小程序的会员账户，保留原昵称、订单和余额；不会自动合并两个已有会员账户。</text>
     <text>注册会员时，我们通过微信手机号授权验证号码，用于建立会员身份、关联本人购票、私汤预约和储值账户。</text>
     <text>手机号必须由你主动授权。拒绝授权不会创建会员，你可以退出或稍后重试；完成注册后才能使用购票会员服务。</text>

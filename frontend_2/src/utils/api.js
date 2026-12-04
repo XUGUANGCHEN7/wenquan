@@ -1,5 +1,5 @@
 import config from "../config.js"
-import { clearSession, getToken, saveSession, safeMemberTarget } from "./session.js"
+import { clearSession, getToken } from "./session.js"
 
 export function request(path, { method = "GET", data, auth = true } = {}) {
   const token = auth ? getToken() : ""
@@ -33,17 +33,13 @@ export function request(path, { method = "GET", data, auth = true } = {}) {
   })
 }
 
-export async function loginMember() {
-  if (!config.development) {
-    const target = uni.getStorageSync('dining_member_return') || '/pages/mine/index'
-    uni.navigateTo({ url: '/pages/login/index?returnTo=' + encodeURIComponent(safeMemberTarget(target)) })
-    const error = new Error('请完成微信登录和手机号授权')
-    error.code = 'AUTH_REQUIRED'
+export async function loginMemberPreview() {
+  if (!config.memberDevPreview) {
+    const error = new Error("开发预览未开启，请使用微信登录")
+    error.code = "AUTH_REQUIRED"
     throw error
   }
-  const result = await request("/auth/dev", { method: "POST", data: { role: "member" }, auth: false })
-  saveSession(result)
-  return result
+  return request("/auth/dev", { method: "POST", data: { role: "member" }, auth: false })
 }
 
 export async function payOrder(orderNo, method) {

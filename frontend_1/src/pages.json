@@ -51,12 +51,6 @@
       }
     },
     {
-      "path": "pages/login/index",
-      "style": {
-        "navigationBarTitleText": "会员登录"
-      }
-    },
-    {
       "path": "pages/account-info/index",
       "style": {
         "navigationBarTitleText": "手机号使用说明"

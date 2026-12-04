@@ -119,7 +119,6 @@ test("dining uni-app is independent and room-code based", () => {
     "pages/merchant/index",
     "pages/checkout/index",
     "pages/orders/index",
-    "pages/login/index",
     "pages/mine/index",
     "pages/member-orders/index", "pages/member-orders/detail",
     "pages/wallet/index", "pages/wallet/transactions",
@@ -138,6 +137,7 @@ test("dining uni-app is independent and room-code based", () => {
   for (const page of pages.pages) {
     assert.ok(fs.existsSync(path.join(src, `${page.path}.vue`)), `${page.path}.vue`)
   }
+  assert.ok(!fs.existsSync(path.join(src, "pages", "login", "index.vue")))
   const manifest = JSON.parse(read("manifest.json"))
   const memberManifest = JSON.parse(fs.readFileSync(path.join(root, "..", "frontend_1", "src", "manifest.json"), "utf8"))
   const appid = manifest["mp-weixin"].appid

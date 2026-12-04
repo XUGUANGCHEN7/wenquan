@@ -6,17 +6,20 @@ const protectedPages = new Set([
 ])
 // 游客可浏览：门票/私汤房支持本人微信支付（余额支付在页面内要求登录），
 // 订单页自带游客空态，不能被守卫弹回登录页。
+const memberCenter = '/pages/mine/index'
 const guestPages = new Set([
-  '/pages/home/index', '/pages/mine/index', '/pages/login/index', '/pages/account-info/index',
+  '/pages/home/index', memberCenter, '/pages/account-info/index',
   '/pages/member-service/index', '/pages/tickets/index', '/pages/private-room/index',
   '/pages/orders/index',
 ])
 const tabs = new Set(['/pages/home/index', '/pages/orders/index', '/pages/mine/index'])
 let redirecting = false
+let loginReturnTo = ''
 
 export function clearSession() {
   for (const key of ['member_token', 'member_expires_at', 'member_profile', 'dev_preview']) uni.removeStorageSync(key)
   redirecting = false
+  loginReturnTo = ''
 }
 
 export function getToken() {
@@ -58,12 +61,23 @@ export function currentPage() {
 }
 
 export function redirectToLogin(target = currentPage()) {
-  if (currentPage().split('?')[0] === '/pages/login/index' || redirecting) return
+  if (currentPage().split('?')[0] === memberCenter || redirecting) return
   redirecting = true
-  uni.reLaunch({
-    url: '/pages/login/index?returnTo=' + encodeURIComponent(safeReturnTo(target)),
-    fail() { redirecting = false },
+  loginReturnTo = safeReturnTo(target)
+  uni.switchTab({
+    url: memberCenter,
+    fail() {
+      redirecting = false
+      loginReturnTo = ''
+    },
   })
+}
+
+export function takeLoginReturnTo() {
+  const target = loginReturnTo
+  loginReturnTo = ''
+  redirecting = false
+  return target
 }
 
 export function guardPage(path = currentPage()) {
