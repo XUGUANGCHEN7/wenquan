@@ -24,23 +24,24 @@
 
 ## 环境
 
-- Python 3.12
-- Node.js 24 / npm 11
-- MySQL 8（推荐 Docker Compose）或测试 SQLite
+- Python 3.12 + uv
+- Node.js 20/24 + npm
+- 演示默认 SQLite（无需 MySQL、无需 Docker）；生产可切换 MySQL 8
 - 微信开发者工具（两个小程序各自导入）
 - Windows 10/11（仅设备服务；真实 SDK 待厂商提供）
 
-## 后端启动
+> 一期演示部署请看 [演示部署与运行手册](docs/demo-deployment.md)：包含一键安装、启动、打印机和两个小程序的完整步骤。
+
+## 后端启动（演示）
 
 ```powershell
-Copy-Item .env.example .env
-python -m venv .venv
-uv pip install --python .venv\Scripts\python.exe -e ".\backend[dev]"
-docker compose up -d mysql
 Set-Location backend
-..\.venv\Scripts\python.exe -m alembic upgrade head
-..\.venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0 --reload --port 8000
+Copy-Item .env.example .env
+uv sync --extra dev
+.venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0 --reload --port 8000
 ```
+
+开发环境首次启动会自动建表并写入演示数据；SQLite 文件是 `backend/wenquan.sqlite3`。
 
 开发环境启动时会自动写入演示会员、17 间房、演示房间使用记录、菜单、手牌、柜位和充值活动。生产环境不会自动建表或种子；必须显式运行迁移并替换所有开发适配器。
 
@@ -121,6 +122,10 @@ npm run build:mp-weixin
 uni-app 编译通过、静态测试通过均不等于真机业务验收。WXML 渲染、真实微信登录和真实微信支付仍需在开发者工具与已配置 AppID/商户号下验证。
 
 ## 本地设备服务
+
+日常演示不用手动设置环境变量：双击 `device_service/打印机服务.bat`，按 `1` 启动、`3` 看状态、`6` 设置开机自启。打印机名、后端地址、设备令牌都在 `device_service/printer-service.config.json` 里修改。无线打印机的接入步骤见 [演示部署与运行手册](docs/demo-deployment.md#53-无线wifi打印机)。
+
+下面的命令仅用于手动调试：
 
 ```powershell
 Set-Location device_service
