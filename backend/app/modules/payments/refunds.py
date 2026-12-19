@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import ApiError
 from app.modules.access.models import Deposit, DepositGroup
 from app.modules.common import new_id
-from app.modules.payments.models import Order, Payment, Refund
+from app.modules.payments.models import Order, Payment, Refund, RefundApplication
 from app.modules.wallet.service import WalletService
 
 
@@ -24,6 +24,11 @@ class RefundService:
             return existing
         if order.status not in ("PAID", "EXCEPTION"):
             raise ApiError(409, "ORDER_NOT_REFUNDABLE", "Only a paid or paid-exception order can enter refund processing")
+        if order.order_type == "PRIVATE" and order.status == "PAID":
+            application = session.get(RefundApplication, order.id)
+            if (application is None or application.status != "APPROVED"
+                    or application.reviewed_by not in ("finance", "admin")):
+                raise ApiError(409, "PRIVATE_REFUND_APPROVAL_REQUIRED", "请先在 Web 后台审批私汤退款申请")
         payment = session.scalar(select(Payment).where(Payment.order_id == order.id).with_for_update())
         if payment is None or payment.status != "SUCCESS":
             raise ApiError(409, "ORIGINAL_PAYMENT_INVALID", "Original payment is not confirmed")

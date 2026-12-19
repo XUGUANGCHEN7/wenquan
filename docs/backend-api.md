@@ -162,7 +162,7 @@ X-Request-ID: web-20261102-0001
 
 ### 5.5 `GET /api/v1/catalog/ticket-prices?visit_date=YYYY-MM-DD`
 
-公开查询指定日期成人/儿童成交价。`visit_date` 必填；价格由后台规则决定，客户端不得自行计算节假日价。
+公开查询指定日期的成人票和儿童、老人票成交价。`visit_date` 必填，由后台规则确定价格。
 
 ```json
 {"visit_date":"2026-11-05","adult_cents":2900,"child_cents":2900,"currency":"CNY"}
@@ -282,7 +282,7 @@ X-Request-ID: web-20261102-0001
 |---|---|---|
 | `visit_date` | date | 入园日期 |
 | `adult_count` | int | 0–20 |
-| `child_count` | int | 0–20；总人数必须大于 0 |
+| `child_count` | int | 儿童、老人票张数，0–20；总人数必须大于 0 |
 
 ```json
 {"visit_date":"2026-11-05","adult_count":2,"child_count":1}
@@ -299,6 +299,8 @@ X-Request-ID: web-20261102-0001
 ### 8.2 查询票券明细
 
 `GET /api/v1/tickets/orders/{order_no}`，仅订单所属 `member`。
+
+儿童、老人票沿用票券类别编码 `CHILD`。
 
 ```json
 {
@@ -417,13 +419,13 @@ X-Request-ID: web-20261102-0001
 
 ### 10.1 查询可选择的房间
 
-`GET /api/v1/dining/rooms`，公开。返回启用的房间码、房号和当前是否有有效使用记录。
+`GET /api/v1/dining/rooms`，公开。返回在管房间的启用房间码、房号和当前是否可送餐。
 
 ```json
 [{"room_code":"ROOM-01","room_number":"01","can_order":true}]
 ```
 
-手动选房只是定位送餐房号，不证明点餐人在场；没有有效使用记录时 `can_order=false`，创建订单仍会被服务端拒绝。
+手动选房和扫码均按房号定位送餐。房间空闲或使用结束时仍可点餐。维修或临时停用会返回 `can_order=false`。
 
 ### 10.2 查询营业商家
 
@@ -470,10 +472,12 @@ X-Request-ID: web-20261102-0001
 请求：
 
 ```json
-{"room_code":"ROOM-01","utensils":2,"items":[{"menu_item_id":"menu-noodles","quantity":2}]}
+{"room_code":"ROOM-01","utensils":2,"remark":"少辣，不放香菜","items":[{"menu_item_id":"menu-noodles","quantity":2}]}
 ```
 
-`items` 至少一项，单项数量 1–50；同一订单只能包含一个商家的商品。响应是通用订单字段加：
+`items` 至少一项，单项数量 1–50。同一订单只能包含一个商家的商品。
+
+私汤房和公共餐厅均可选填 `remark`，最多 60 个字符。保存时去掉首尾空白。未填、全空白和历史订单的备注均返回 `null`。自动打印和补打小票均显示顾客填写的备注。
 
 `utensils` 为 0–10 的整数，仅私汤房可选择并保存，未传时新私汤房订单默认 2 份；公共餐厅不显示此选项，后端固定保存为 `null`。已有订单的未知餐具份数保留为 `null`。
 
@@ -492,6 +496,7 @@ X-Request-ID: web-20261102-0001
   "food_order_id":"foo_xxx",
   "pickup_no":"Q0001",
   "utensils":2,
+  "remark":"少辣，不放香菜",
   "fulfillment_status":"NOT_READY",
   "delivered_at":null,
   "exception_reason":null,
@@ -501,17 +506,17 @@ X-Request-ID: web-20261102-0001
 }
 ```
 
-创建时绑定当次 `room_use_id` 和价格快照。房间空闲/维护、商家停用、商品缺货或跨商家购物车会被拒绝。
+私汤房订单保存送餐房号对应的 `room_id` 和价格快照。房间停用、维护、商家停用、商品缺货或跨商家购物车会被拒绝。
 
 ### 10.6 查询点餐订单
 
-`GET /api/v1/dining/orders/{order_no}`，归属校验同通用订单。返回送餐房号、商品快照、履约状态及相同的 `pickup_no`、`utensils`。
+`GET /api/v1/dining/orders/{order_no}`，归属校验同通用订单。返回送餐房号、商品快照、履约状态及相同的 `pickup_no`、`utensils`、`remark`。
 
-`fulfillment_status`：`NOT_READY` 待支付，`QUEUED` 待接单，`ACCEPTED` 已接单，`PREPARING` 制作中，`DELIVERED` 已送达，`EXCEPTION` 前台人工处理。支付时再次校验原 `room_use_id`，不能因房间换客后重新处于使用中就错误送餐。已付款但不可送达进入异常，不自动退款。
+`fulfillment_status`：`NOT_READY` 待支付，`QUEUED` 待接单，`ACCEPTED` 已接单，`PREPARING` 制作中，`DELIVERED` 已送达，`EXCEPTION` 前台人工处理。支付时再次检查原房号能否送餐。已付款但不可送达进入异常，由前台处理。
 
 ### 10.7 商家出餐队列
 
-`GET /api/v1/operations/dining/orders`，`merchant/frontdesk/admin`。返回 `QUEUED/ACCEPTED/PREPARING/DELIVERED` 订单，含 `id`（即 `food_order_id`）、取餐号、餐具份数、房号、商品、金额、创建/送达时间。
+`GET /api/v1/operations/dining/orders`，`merchant/frontdesk/admin`。返回 `QUEUED/ACCEPTED/PREPARING/DELIVERED` 订单，含 `id`（即 `food_order_id`）、顾客备注 `remark`、取餐号、餐具份数、房号、商品、金额、创建/送达时间。
 
 ### 10.8 更新履约状态
 
@@ -764,6 +769,8 @@ Web 当前使用 `POST /api/v1/operations/rooms/{room_id}/maintenance`，请求 
 
 适用范围：门票、私汤的已支付或已付款异常订单；已使用门票、使用中/已完成私汤需另行人工审核。点餐、加钟、充值不走此通用接口；押金走逐枚退款接口。
 
+已付款、未核销的私汤订单通过 `POST /api/v1/orders/{order_no}/refund-application` 提交申请。财务或管理员使用 `POST /api/v1/operations/refund-applications/{order_no}/review` 审批。通过时发起全额原路退款。缺少审批时，通用接口返回 `409 PRIVATE_REFUND_APPROVAL_REQUIRED`；申请待审时返回 `409 REFUND_REVIEW_PENDING`。
+
 余额原路退款会按原实际本金/赠送扣款分别冲回并直接 `SUCCESS`；微信退款先 `ACCEPTED`，渠道确认后才 `SUCCESS`。相同 `RO-{order_no}` 幂等复用。
 
 ### 14.2 开发退款结果模拟
@@ -799,6 +806,8 @@ Web 当前使用 `POST /api/v1/operations/rooms/{room_id}/maintenance`，请求 
 ### 14.4 日结报表
 
 `GET /api/v1/operations/reports/daily?report_date=YYYY-MM-DD`，`frontdesk/finance/admin`；省略日期时为当天。
+
+日结和期间汇总使用北京时间划分统计区间。公共票按核销时间逐张计入。已支付的私汤订单在核销分房成功后，按分房操作时间计入整单金额。点餐按付款时间计入。
 
 ```json
 {"report_date":"2026-11-02","ticket_revenue_cents":8700,"private_revenue_cents":24000,"dining_revenue_cents":7600,"extension_revenue_cents":0,"recharge_principal_cents":20000,"recharge_gift_cents":2000,"unrefunded_deposit_cents":20000,"deposit_is_revenue":false}
@@ -1040,7 +1049,7 @@ Web 当前使用 `POST /api/v1/operations/rooms/{room_id}/maintenance`，请求 
 | `WECHAT_ONLY` | 充值/押金尝试余额支付 |
 | `TICKET_ALREADY_USED` | 已使用门票进入人工退款 |
 | `ASSIGNMENT_CONFLICT` | 晚到分房与后续预约冲突 |
-| `ROOM_NOT_AVAILABLE` | 点餐房间无有效使用记录 |
+| `ROOM_NOT_AVAILABLE` | 点餐房间暂停送餐 |
 | `SINGLE_MERCHANT_REQUIRED` | 点餐订单跨多个商家 |
 | `MERCHANT_UNAVAILABLE` | 停用商家尝试接收新订单 |
 | `MENU_ITEM_UNAVAILABLE` | 商品下架、缺货或库存不足 |

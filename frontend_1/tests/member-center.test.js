@@ -44,6 +44,26 @@ function env() {
   return { storage,moves,calls,session,api,setToken:v=>{token=v} }
 }
 
+test('guests can read multiline contact text and fall back to local instructions offline', async () => {
+  const e = env()
+  e.setToken('')
+  const text = '前台咨询\n每日 09:00–21:00'
+  e.api.request = async (path, options) => {
+    e.calls.push([path, options.auth])
+    return { text }
+  }
+  const page = mount('member-service', e.api, e.session)
+  await page.load({ section: 'contact' })
+  assert.deepEqual(e.calls, [['/catalog/contact', false]])
+  assert.equal(page.state.contactText.value, text)
+  e.api.request = async () => { throw new Error('offline') }
+  const offline = mount('member-service', e.api, e.session)
+  await offline.load({ section: 'contact' })
+  assert.equal(offline.state.contactText.value, '')
+  assert.equal(offline.state.loading.value, false)
+  assert.deepEqual(e.moves, [])
+})
+
 test('member center keeps the member number inside personal information', () => {
   const page = fs.readFileSync(new URL('../src/pages/mine/index.vue', import.meta.url), 'utf8')
   const { descriptor } = parse(page)

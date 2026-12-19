@@ -20,7 +20,6 @@ test("dining home supports location switching, search and merchant discovery", (
   assert.match(page, /uni\.hideKeyboard/)
   const locationBar = read("components", "location-bar.vue")
   assert.match(locationBar, /\/dining\/rooms/)
-  assert.match(locationBar, /filter\(\(room\) => room\.can_order === true\)/)
   assert.match(page, /\/dining\/merchants/)
   assert.match(page, /\/dining\/menu/)
   assert.match(page, /Promise\.allSettled/)

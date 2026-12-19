@@ -29,7 +29,7 @@ class TicketOrderRequest(BaseModel):
     visit_date: date | None = None
     day_type: Literal["WEEKDAY", "HOLIDAY"] | None = None
     adult_count: int = Field(ge=0, le=20)
-    child_count: int = Field(ge=0, le=20)
+    child_count: int = Field(ge=0, le=20, description="儿童、老人票张数")
 
 
 class AdmitRequest(BaseModel):

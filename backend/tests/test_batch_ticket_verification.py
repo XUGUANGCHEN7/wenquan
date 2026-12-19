@@ -92,10 +92,14 @@ def test_batch_rejects_other_orders_duplicates_and_empty_selection(client, membe
     assert all(ticket["status"] == "UNUSED" for ticket in detail["tickets"])
 
 
-def test_pending_refund_disables_selection_and_batch_admission(client, member_headers, frontdesk_headers):
+def test_legacy_pending_refund_disables_selection_and_batch_admission(client, db, member_headers, frontdesk_headers):
+    from sqlalchemy import select
+    from app.modules.payments.models import Order, RefundApplication
+
     order_no, tickets = make_order(client, member_headers)
-    assert client.post(f"/api/v1/orders/{order_no}/refund-application", headers=member_headers,
-                       json={"reason": "行程有变"}).status_code == 200
+    order_id = db.scalar(select(Order.id).where(Order.order_no == order_no))
+    db.add(RefundApplication(order_id=order_id, reason="行程有变"))
+    db.commit()
     lookup = client.get(f"/api/v1/operations/orders/{tickets[0]}", headers=frontdesk_headers).json()
     assert not any(ticket["can_admit"] for ticket in lookup["tickets"])
     result = client.post("/api/v1/operations/tickets/admit-batch", headers=frontdesk_headers, json={

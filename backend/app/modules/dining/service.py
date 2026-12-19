@@ -8,7 +8,7 @@ from app.core.errors import ApiError
 from app.modules.common import new_business_no, new_id, utcnow
 from app.modules.dining.models import DiningPickupNumber, FoodOrder, FoodOrderItem, MenuItem, Merchant, RoomQrCode
 from app.modules.payments.models import Order
-from app.modules.rooms.models import Room, RoomBlock, RoomUse
+from app.modules.rooms.models import Room, RoomBlock
 
 if TYPE_CHECKING:
     from app.modules.devices.models import DeviceTask
@@ -16,44 +16,51 @@ if TYPE_CHECKING:
 
 class DiningService:
     @staticmethod
-    def orderable_room_uses():
+    def orderable_rooms():
         now = utcnow()
         blocked = select(RoomBlock.id).where(
-            RoomBlock.room_id == RoomUse.room_id,
+            RoomBlock.room_id == Room.id,
             RoomBlock.kind.in_(("MAINTENANCE", "MANUAL")),
             RoomBlock.start_at <= now, RoomBlock.end_at > now,
         ).exists()
-        return select(RoomUse).join(Room, Room.id == RoomUse.room_id).where(
+        return select(Room).where(
             Room.active.is_(True), Room.in_inventory.is_(True), ~blocked,
-            RoomUse.status == "ACTIVE", RoomUse.actual_start_at <= now, RoomUse.actual_end_at > now,
         )
 
     @staticmethod
-    def orderable_use_for_room(session: Session, room_id: str) -> RoomUse | None:
-        return session.scalar(DiningService.orderable_room_uses().where(RoomUse.room_id == room_id)
-                              .order_by(RoomUse.actual_start_at.desc()).limit(1))
+    def room_for_code(session: Session, room_code: str) -> tuple[RoomQrCode, Room]:
+        match = session.execute(
+            select(RoomQrCode, Room).join(Room, RoomQrCode.room_id == Room.id)
+            .where(RoomQrCode.code == room_code.strip().upper(),
+                   RoomQrCode.active.is_(True), Room.in_inventory.is_(True))
+        ).one_or_none()
+        if match is None:
+            raise ApiError(404, "ROOM_CODE_INVALID", "Room code is invalid or disabled")
+        qr, room = match
+        return qr, room
 
     @staticmethod
-    def _deliverable_use(session: Session, room_use_id: str) -> RoomUse | None:
-        return session.scalar(DiningService.orderable_room_uses().where(RoomUse.id == room_use_id))
+    def can_order_to_room(session: Session, room_id: str | None) -> bool:
+        return session.scalar(
+            DiningService.orderable_rooms().with_only_columns(Room.id).where(Room.id == room_id)
+        ) is not None
 
     @staticmethod
     def create_order(session: Session, *, member_id: str | None, room_code: str | None,
                      items: list[tuple[str, int]], dining_scene: str = "PRIVATE_ROOM",
-                     fulfillment_target: str | None = None, utensils: int | None = None) -> tuple[FoodOrder, Order]:
+                     fulfillment_target: str | None = None, utensils: int | None = None,
+                     remark: str | None = None) -> tuple[FoodOrder, Order]:
         if utensils is not None and (type(utensils) is not int or not 0 <= utensils <= 10):
             raise ApiError(422, "UTENSILS_INVALID", "Utensils must be an integer from 0 to 10")
         if dining_scene not in ("PRIVATE_ROOM", "PUBLIC_RESTAURANT"):
             raise ApiError(422, "DINING_SCENE_INVALID", "Unsupported dining scene")
-        use = None
+        room_id = None
         if dining_scene == "PRIVATE_ROOM":
             if not room_code or len(room_code.strip()) < 2:
                 raise ApiError(422, "ROOM_CODE_REQUIRED", "Private room orders require a room code")
-            qr = session.scalar(select(RoomQrCode).where(RoomQrCode.code == room_code.upper()))
-            if qr is None or not qr.active:
-                raise ApiError(404, "ROOM_CODE_INVALID", "Room code is invalid or disabled")
-            use = DiningService.orderable_use_for_room(session, qr.room_id)
-            if use is None:
+            _, room = DiningService.room_for_code(session, room_code)
+            room_id = room.id
+            if not DiningService.can_order_to_room(session, room_id):
                 raise ApiError(409, "ROOM_NOT_AVAILABLE", "Room is not available for new dining orders")
         elif room_code:
             raise ApiError(422, "SCENE_CONFLICT", "Public restaurant orders must not carry a room code")
@@ -82,8 +89,8 @@ class DiningService:
         food = FoodOrder(id=new_id("foo"), order_id=order.id,
                          pickup_number=pickup.id,
                          utensils=(2 if utensils is None else utensils) if dining_scene == "PRIVATE_ROOM" else None,
-                         room_use_id=use.id if use else None,
-                         room_id=use.room_id if use else None,
+                         remark=(remark or "").strip() or None,
+                         room_id=room_id,
                          merchant_id=records[items[0][0]].merchant_id,
                          dining_scene=dining_scene,
                          fulfillment_target=(fulfillment_target or "").strip() or None)
@@ -120,6 +127,7 @@ class DiningService:
             "dining_scene": food.dining_scene,
             "location": location,
             "utensils": food.utensils,
+            "remark": food.remark,
             "created_at": local_time,
             "amount_cents": order.amount_cents,
             "items": [{"name": line.name_snapshot, "quantity": line.quantity,
@@ -145,14 +153,11 @@ class DiningService:
             return "PAID"
         if food.fulfillment_status == "EXCEPTION":
             return "EXCEPTION"
-        if food.dining_scene == "PRIVATE_ROOM":
-            use = DiningService._deliverable_use(session, food.room_use_id)
-            if use is None:
-                food.fulfillment_status = "EXCEPTION"
-                food.exception_reason = "Original room use is no longer deliverable"
-                session.flush()
-                return "EXCEPTION"
-        # 公共餐厅订单不依赖房间使用状态；只要商家仍可接单、菜品仍可售即视为可履约。
+        if food.dining_scene == "PRIVATE_ROOM" and not DiningService.can_order_to_room(session, food.room_id):
+            food.fulfillment_status = "EXCEPTION"
+            food.exception_reason = "Delivery room is no longer available"
+            session.flush()
+            return "EXCEPTION"
         for line in food.items:
             item = session.get(MenuItem, line.menu_item_id, with_for_update=True)
             if item is None or not item.available or (item.stock is not None and item.stock < line.quantity):

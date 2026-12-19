@@ -19,7 +19,7 @@ export function presentOrder(order, detail) {
     const tickets = detail?.tickets || []
     const adults = Number.isInteger(detail?.adult_count) ? detail.adult_count : tickets.filter(ticket => ticket.category === "ADULT").length
     const children = Number.isInteger(detail?.child_count) ? detail.child_count : tickets.filter(ticket => ticket.category === "CHILD").length
-    summary = [adults && `成人票 × ${adults}`, children && `儿童票 × ${children}`].filter(Boolean).join(" · ") || "支付完成后逐人生成票券"
+    summary = [adults && `成人票 × ${adults}`, children && `儿童、老人票 × ${children}`].filter(Boolean).join(" · ") || "支付完成后逐人生成票券"
     if (!detail) summary = "查看入园日期与票券信息"
     if (detail?.visit_date) date = `入园日期 ${detail.visit_date.replaceAll("-", ".")}`
   } else if (order.order_type === "PRIVATE") {

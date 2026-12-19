@@ -79,7 +79,7 @@ async function requestRefund() {
           <label>退款金额（元）<input v-model="refundAmountYuan" type="text" inputmode="decimal" placeholder="0.00" /></label>
         </div>
         <label>退款原因<input v-model="refundReason" maxlength="500" /></label>
-        <p class="hint">微信订单支持按填写金额退款；余额订单暂只支持原订单全额冲回，部分退款需财务确认规则。押金必须走逐枚归还流程。</p>
+        <p class="hint">微信订单支持按填写金额退款。余额订单暂只支持原订单全额冲回，部分退款需财务确认规则。</p>
         <button class="button secondary" :disabled="!refundOrderNo || !refundAmountYuan || !refundReason">提交人工退款受理</button>
       </form>
     </section>

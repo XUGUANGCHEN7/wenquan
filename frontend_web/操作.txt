@@ -1,0 +1,8 @@
+Set-Location C:\Users\16861\.cline\worktrees\82ef6\wenquan\frontend_web
+
+Copy-Item .env.example .env
+npm install
+npm run dev
+
+
+http://localhost:5173

@@ -6,6 +6,7 @@ import { transformSync } from "esbuild"
 import * as vue from "vue"
 import { merchantCover, merchantDescription, menuImage } from "../src/utils/presentation.js"
 import { resolveMediaUrl } from "../src/utils/media.js"
+import { parseRoomCode } from "../src/utils/room-code.js"
 
 function home(request = async () => [], location = { scene: "PUBLIC_RESTAURANT" }) {
   const urls = []
@@ -18,13 +19,20 @@ function home(request = async () => [], location = { scene: "PUBLIC_RESTAURANT" 
     if (name === "vue") return vue
     if (name === "@dcloudio/uni-app") return { onLoad: fn => { hooks.load = fn }, onShow: fn => { hooks.show = fn } }
     if (name.endsWith("/api")) return { request, showError() {} }
+    if (name.endsWith("/room-code")) return { parseRoomCode }
     if (name.endsWith("/presentation")) return { merchantCover, merchantDescription, menuImage }
     if (name.endsWith("/dining-store")) return {
       diningLocation: location,
       isPublicRestaurant: vue.computed(() => location.scene === "PUBLIC_RESTAURANT"),
       loadLocation() {},
-      setPrivateRoom() {},
-      refreshDiningLocation: async () => location.scene === "PUBLIC_RESTAURANT" || location.canOrder,
+      setPrivateRoom: room => Object.assign(location, { scene: "PRIVATE_ROOM", ...room }),
+      refreshDiningLocation: async () => {
+        if (location.scene === "PUBLIC_RESTAURANT" || location.canOrder) return true
+        const context = await request(`/dining/room-context/${location.roomCode}`)
+        if (context?.can_order !== true) return false
+        Object.assign(location, { canOrder: true, roomNumber: context.room_number })
+        return true
+      },
     }
     if (name.endsWith("/dining-cart-state")) return { cartSummaries: vue.ref([]), totalCartCount: vue.ref(0), cartCountFor: () => 0, loadCart() {} }
     return {}
@@ -73,15 +81,24 @@ test("home blocks merchant navigation when the selected private room cannot orde
   assert.deepEqual(urls, ["/pages/merchant/index?merchant_id=shop"])
 })
 
-test("location picker offers only in-use rooms and rechecks the chosen room on confirmation", async () => {
+test("a room QR replaces the saved pickup location and opens merchant ordering", async () => {
+  const location = { scene: "PUBLIC_RESTAURANT" }
+  const { state, urls, hooks } = home(async path => path === "/dining/room-context/ROOM-05"
+    ? { room_number: "05", can_order: true }
+    : [], location)
+  await hooks.load({ scene: "ROOM-05" })
+  assert.deepEqual(location, { scene: "PRIVATE_ROOM", roomCode: "ROOM-05", roomNumber: "05", canOrder: true })
+  await state.goMerchant("shop")
+  assert.deepEqual(urls, ["/pages/merchant/index?merchant_id=shop"])
+})
+
+test("location picker saves a room address even when ordering is unavailable", async () => {
   const rooms = [
     { room_code: "ROOM-01", room_number: "01", can_order: false },
     { room_code: "ROOM-02", room_number: "02", can_order: true },
   ]
   const selected = []
-  const toasts = []
-  let canOrder = false
-  globalThis.uni = { showToast: options => toasts.push(options.title) }
+  globalThis.uni = { showToast() {} }
   const source = fs.readFileSync(new URL("../src/components/location-bar.vue", import.meta.url), "utf8")
   const { descriptor } = parse(source)
   const compiled = compileScript(descriptor, { id: "location" }).content
@@ -92,21 +109,26 @@ test("location picker offers only in-use rooms and rechecks the chosen room on c
     if (name.endsWith("/api")) return { request: async () => rooms }
     return {
       diningLocation: { scene: "PRIVATE_ROOM", roomCode: "ROOM-01" },
-      requestRoomContext: async () => ({ room_number: "02", can_order: canOrder, message: "仅使用中的私汤房可点餐" }),
-      setPrivateRoom: room => selected.push(room.roomCode),
+      requestRoomContext: async roomCode => ({
+        room_number: roomCode.slice(-2),
+        can_order: roomCode === "ROOM-02",
+        message: roomCode === "ROOM-01" ? "此私汤房暂停送餐，请选择其他地点" : null,
+      }),
+      setPrivateRoom: room => selected.push(room),
       setPublicRestaurant: () => selected.push("PUBLIC"),
     }
   }, module, module.exports)
   const picker = module.exports.default.setup({}, { expose() {}, emit() {} })
   await picker.open()
-  assert.deepEqual(picker.options.value.map(item => item.value), ["ROOM:ROOM-02", "PUBLIC"])
-  assert.deepEqual(picker.pickerValue.value, [])
+  assert.deepEqual(picker.options.value.map(item => item.value), ["ROOM:ROOM-01", "ROOM:ROOM-02", "PUBLIC"])
+  assert.match(picker.options.value[0].label, /暂不可下单/)
+  assert.deepEqual(picker.pickerValue.value, ["ROOM:ROOM-01"])
   await picker.confirm({ value: "ROOM:ROOM-01" })
-  await picker.confirm({ value: "ROOM:ROOM-02" })
-  assert.deepEqual(selected, [])
-  assert.deepEqual(toasts, ["仅使用中的私汤房可点餐"])
-  canOrder = true
-  await picker.confirm({ value: "ROOM:ROOM-02" })
+  await picker.confirm({ value: ["ROOM:ROOM-02"] })
   await picker.confirm({ value: "PUBLIC" })
-  assert.deepEqual(selected, ["ROOM-02", "PUBLIC"])
+  assert.deepEqual(selected, [
+    { roomCode: "ROOM-01", roomNumber: "01", canOrder: false, message: "此私汤房暂停送餐，请选择其他地点" },
+    { roomCode: "ROOM-02", roomNumber: "02", canOrder: true, message: null },
+    "PUBLIC",
+  ])
 })

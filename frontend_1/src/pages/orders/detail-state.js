@@ -7,10 +7,16 @@ const money = value => Number.isInteger(value) ? formatMoney(value) : "待确认
 export function detailPresentation(order) {
   if (!order) return null
   const presented = presentOrder(order, order)
-  const tickets = (order.tickets || []).map((ticket, index) => ({ ...ticket, index: index + 1,
-    statusLabel: ({ UNUSED: "待使用", USED: "已核销", VOID: "已失效", INVALID: "已失效", REFUNDED: "已退款" })[ticket.status] || ticket.status,
-    categoryLabel: ({ ADULT: "成人票", CHILD: "儿童票" })[ticket.category] || ticket.category,
-  }))
+  const tickets = (order.tickets || []).map((ticket, index) => {
+    let status = ticket.status
+    if (["UNUSED", "VOID"].includes(status) && order.refund_application?.status === "APPROVED") {
+      status = presented.statusKey === "REFUNDED" ? "REFUNDED" : "VOID"
+    }
+    return { ...ticket, status, index: index + 1,
+      statusLabel: ({ UNUSED: "待使用", USED: "已核销", VOID: "已失效", INVALID: "已失效", REFUNDED: "已退款" })[status] || status,
+      categoryLabel: ({ ADULT: "成人票", CHILD: "儿童、老人票" })[ticket.category] || ticket.category,
+    }
+  })
   return { ...presented, tickets, hasVouchers: tickets.length > 0 || (order.order_type === "PRIVATE" && !!(order.ticket_no || order.booking_id)),
     statusCaption: ({ PENDING: "请尽快完成支付", UNUSED: "请在有效期内核销入园", COMPLETED: "订单已完成，感谢您的光临", REFUNDED: "退款已完成，请留意到账" })[presented.statusKey] || "",
     qrCodeText: ["TICKET", "PRIVATE"].includes(order.order_type) && presented.statusKey === "UNUSED" ? order.order_no || "" : "",

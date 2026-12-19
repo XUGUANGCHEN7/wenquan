@@ -7,6 +7,7 @@ import { getToken, redirectToLogin } from "../../utils/session.js"
 import OrderCodeRow from "../../components/OrderCodeRow.vue"
 import OrderQrImage from "../../components/OrderQrImage.vue"
 import { createOrderDetailModel } from "./detail-state.js"
+import { refundSubmissionMessage } from "./model.js"
 
 const model = createOrderDetailModel({ request, getToken, allowExamples: config.development })
 const { state, presentation: order } = model
@@ -33,7 +34,10 @@ async function submitRefund() {
   refundBusy.value = true; refundError.value = ""
   try {
     const application = await model.submitRefund(refundReason.value)
-    if (application) { refundOpen.value = false; uni.showToast({ title: state.exampleMode ? "示例申请已演示" : "申请已提交，等待审核", icon: "none" }) }
+    if (application) {
+      refundOpen.value = false
+      uni.showToast({ title: refundSubmissionMessage(application, state.exampleMode), icon: "none" })
+    }
   } catch (error) { refundError.value = error.message || "申请失败，请重试" }
   finally { refundBusy.value = false }
 }
@@ -120,10 +124,14 @@ async function submitRefund() {
         <button v-if="order.canRefund" class="detail-refund-button" @tap="refundOpen = true; refundError = ''">申请退款</button>
       </view>
       <view v-if="refundOpen && order.canRefund" class="detail-panel order-refund-form">
-        <text>申请整单退款</text><text class="order-detail-hint">提交后等待审核，审核期间暂停核销。</text>
-        <textarea v-model="refundReason" class="order-refund-reason" maxlength="500" placeholder="请填写退款原因" />
+        <text>申请整单退款</text>
+        <text v-if="order.order_type === 'TICKET'" class="order-detail-hint">确认后，整单票款 {{ moneyText(order.paidAmount) }} 将原路退回，票券将失效。</text>
+        <template v-else>
+          <text class="order-detail-hint">工作人员审批通过后发起原路退款。审批期间暂停核销。</text>
+          <textarea v-model="refundReason" class="order-refund-reason" maxlength="500" placeholder="请填写退款原因" />
+        </template>
         <text v-if="refundError" class="order-refund-error">{{ refundError }}</text>
-        <view class="order-refund-actions"><button class="order-detail-button" :disabled="refundBusy" @tap="refundOpen = false">取消</button><button class="order-detail-button" :disabled="refundBusy" @tap="submitRefund">{{ refundBusy ? '正在提交…' : '提交申请' }}</button></view>
+        <view class="order-refund-actions"><button class="order-detail-button" :disabled="refundBusy" @tap="refundOpen = false">取消</button><button class="order-detail-button" :disabled="refundBusy" @tap="submitRefund">{{ refundBusy ? '正在提交…' : order.order_type === 'TICKET' ? '确认退款' : '提交申请' }}</button></view>
       </view>
     </template>
   </view>

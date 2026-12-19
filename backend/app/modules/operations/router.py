@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Literal
 import re
 
@@ -13,13 +13,14 @@ from app.core.database import get_db
 from app.core.errors import ApiError
 from app.modules.access.models import Deposit
 from app.modules.audit import audit
+from app.modules.catalog.business_hours import BEIJING, now_beijing
 from app.modules.catalog.models import BusinessConfig
-from app.modules.common import utcnow
 from app.modules.dining.models import FoodOrder
 from app.modules.devices.models import DeviceTask
 from app.modules.identity.models import Member
 from app.modules.payments.models import AuditEvent, Order, Refund
-from app.modules.rooms.models import PrivateBooking
+from app.modules.rooms.models import PrivateBooking, RoomUse
+from app.modules.rooms.service import RoomService
 from app.modules.tickets.models import Ticket
 from app.modules.wallet.models import LedgerEntry, MemberAccount
 
@@ -127,7 +128,7 @@ def wallet_detail(member_id: str, auth: FinanceAuth, session: Session = Depends(
 
 
 def revenue_totals(session: Session, start: datetime, end: datetime) -> dict[str, int]:
-    paid_types = ("PRIVATE", "FOOD", "EXTENSION")
+    paid_types = ("FOOD", "EXTENSION")
     totals = dict.fromkeys(paid_types, 0)
     paid_totals = session.execute(
         select(Order.order_type, func.sum(Order.amount_cents))
@@ -140,13 +141,26 @@ def revenue_totals(session: Session, start: datetime, end: datetime) -> dict[str
         select(func.coalesce(func.sum(Ticket.price_cents), 0))
         .where(Ticket.used_at >= start, Ticket.used_at < end)
     ))
+    verified_at = RoomService.assignment_recorded_at()
+    totals["PRIVATE"] = int(session.scalar(
+        select(func.coalesce(func.sum(Order.amount_cents), 0))
+        .select_from(Order)
+        .join(PrivateBooking, PrivateBooking.order_id == Order.id)
+        .join(RoomUse, RoomUse.booking_id == PrivateBooking.id)
+        .where(Order.order_type == "PRIVATE", Order.status == "PAID",
+               verified_at >= start, verified_at < end)
+    ))
     return totals
+
+
+def report_midnight_utc(day: date) -> datetime:
+    return datetime.combine(day, time.min, tzinfo=BEIJING).astimezone(UTC).replace(tzinfo=None)
 
 
 @router.get("/operations/reports/daily")
 def daily_report(auth: DeskFinanceAuth, report_date: date | None = None, session: Session = Depends(get_db)):
-    day = report_date or utcnow().date()
-    start = datetime.combine(day, time.min)
+    day = report_date or now_beijing().date()
+    start = report_midnight_utc(day)
     totals = revenue_totals(session, start, start + timedelta(days=1))
     deposits = session.scalar(select(func.coalesce(func.sum(Deposit.amount_cents), 0)).where(
         Deposit.status.in_(["PAID", "REFUND_PENDING"])))
@@ -164,7 +178,7 @@ def daily_report(auth: DeskFinanceAuth, report_date: date | None = None, session
 @router.get("/operations/reports/summary")
 def report_summary(auth: DeskFinanceAuth, period: Literal["day", "week", "month", "year"] = "day",
                    anchor: date | None = None, session: Session = Depends(get_db)):
-    chosen = anchor or utcnow().date()
+    chosen = anchor or now_beijing().date()
     if period == "day":
         start_day, end_day = chosen, chosen + timedelta(days=1)
     elif period == "week":
@@ -176,8 +190,8 @@ def report_summary(auth: DeskFinanceAuth, period: Literal["day", "week", "month"
                    else start_day.replace(month=start_day.month + 1))
     else:
         start_day, end_day = date(chosen.year, 1, 1), date(chosen.year + 1, 1, 1)
-    start = datetime.combine(start_day, time.min)
-    end = datetime.combine(end_day, time.min)
+    start = report_midnight_utc(start_day)
+    end = report_midnight_utc(end_day)
     totals = revenue_totals(session, start, end)
     ledger = session.scalars(select(LedgerEntry).where(LedgerEntry.entry_type == "RECHARGE",
                                                        LedgerEntry.created_at >= start,

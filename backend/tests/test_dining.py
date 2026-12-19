@@ -26,7 +26,7 @@ def activate_room(db, member_id="member-dining", slot=0):
     return booking, use
 
 
-def test_private_dining_requires_a_current_use_and_an_available_room(client, db):
+def test_room_dining_ignores_occupancy_and_respects_maintenance(client, db):
     from app.modules.common import utcnow
     from app.modules.rooms.models import Room, RoomBlock, RoomUse
 
@@ -36,7 +36,7 @@ def test_private_dining_requires_a_current_use_and_an_available_room(client, db)
     def check(expected):
         rooms = {room["room_code"]: room["can_order"] for room in client.get(f"{path}/rooms").json()}
         assert rooms["ROOM-01"] is expected
-        assert rooms["ROOM-02"] is False
+        assert rooms["ROOM-02"] is True
         assert client.get(f"{path}/room-context/ROOM-01").json()["can_order"] is expected
         result = client.post(f"{path}/orders", json=payload)
         assert result.status_code == (201 if expected else 409), result.text
@@ -59,7 +59,7 @@ def test_private_dining_requires_a_current_use_and_an_available_room(client, db)
     use = db.get(RoomUse, "room-use-demo")
     use.actual_end_at = utcnow()
     db.commit()
-    check(False)
+    check(True)
 
 
 def test_visitor_payment_queues_once_with_server_price_snapshot(db):
@@ -74,7 +74,7 @@ def test_visitor_payment_queues_once_with_server_price_snapshot(db):
     )
     assert order.member_id is None
     assert order.amount_cents == 7_600
-    assert food.room_use_id == use.id
+    assert food.room_id == use.room_id and food.room_use_id is None
     payment = PaymentService.create_payment(db, order.order_no, None, "WECHAT")
     first = PaymentService.confirm_mock(db, payment.payment_no, member_id=None, mock_enabled=True)
     db.commit()
@@ -139,7 +139,7 @@ def test_reprint_endpoint_requires_paid_order_and_queues_new_task(client, mercha
     assert printed.json()["status"] == "PENDING"
 
 
-def test_old_room_use_becomes_paid_exception_after_guest_change(db):
+def test_legacy_order_still_delivers_to_its_room_after_guest_change(db):
     from app.modules.dining.service import DiningService
     from app.modules.payments.models import Order
     from app.modules.payments.service import PaymentService
@@ -151,6 +151,7 @@ def test_old_room_use_becomes_paid_exception_after_guest_change(db):
     food, order = DiningService.create_order(
         db, member_id=None, room_code=f"ROOM-{old_use.room.number}", items=[("menu-noodles", 1)]
     )
+    food.room_use_id = old_use.id  # Orders created before room-based delivery recorded the stay.
     payment = PaymentService.create_payment(db, order.order_no, None, "WECHAT")
     old_use.status = "COMPLETED"
     first_booking.status = "COMPLETED"
@@ -167,9 +168,9 @@ def test_old_room_use_becomes_paid_exception_after_guest_change(db):
 
     PaymentService.confirm_mock(db, payment.payment_no, member_id=None, mock_enabled=True)
     db.commit()
-    assert food.fulfillment_status == "EXCEPTION"
-    assert db.get(Order, order.id).status == "EXCEPTION"
-    assert food.queued_at is None
+    assert food.fulfillment_status == "QUEUED"
+    assert db.get(Order, order.id).status == "PAID"
+    assert food.room_id == old_use.room_id and food.queued_at is not None
 
 
 def test_inactive_merchant_cannot_receive_new_food_order(db):
@@ -187,17 +188,21 @@ def test_inactive_merchant_cannot_receive_new_food_order(db):
         )
 
 
-def test_empty_or_inactive_room_cannot_create_food_order(db):
-    from app.core.errors import ApiError
+def test_room_taken_out_of_service_before_payment_is_not_queued(db):
     from app.modules.dining.service import DiningService
+    from app.modules.payments.service import PaymentService
+    from app.modules.rooms.models import Room
 
-    make_member(db)
-    _, use = activate_room(db)
-    use.status = "COMPLETED"
-    with pytest.raises(ApiError, match="not available"):
-        DiningService.create_order(
-            db, member_id=None, room_code=f"ROOM-{use.room.number}", items=[("menu-noodles", 1)]
-        )
+    food, order = DiningService.create_order(
+        db, member_id=None, room_code="ROOM-02", items=[("menu-noodles", 1)],
+    )
+    payment = PaymentService.create_payment(db, order.order_no, None, "WECHAT")
+    db.get(Room, "room-02").active = False
+    db.flush()
+
+    PaymentService.confirm_mock(db, payment.payment_no, member_id=None, mock_enabled=True)
+    assert food.fulfillment_status == order.status == "EXCEPTION"
+    assert food.queued_at is None
 
 
 def test_private_room_order_still_requires_room_code(db):
@@ -282,15 +287,33 @@ def test_public_restaurant_guest_payment_flow_via_api(client, merchant_headers):
     assert entry["location_label"] == "到店取餐"
 
 
-def test_private_room_order_via_api_keeps_room_validation(client):
+def test_empty_room_can_be_selected_by_code_and_ordered_through_payment(client, db, merchant_headers):
+    from app.modules.dining.models import RoomQrCode
+
+    path = "/api/v1/dining"
+    rooms = client.get(f"{path}/rooms").json()
+    assert rooms and all(room["can_order"] for room in rooms)
     missing_room = client.post("/api/v1/dining/orders", json={
         "dining_scene": "PRIVATE_ROOM", "items": [{"menu_item_id": "menu-noodles", "quantity": 1}],
     })
     assert missing_room.status_code == 422
     assert missing_room.json()["code"] == "ROOM_CODE_REQUIRED"
 
-    created = client.post("/api/v1/dining/orders", json={
-        "room_code": "ROOM-17", "items": [{"menu_item_id": "menu-noodles", "quantity": 1}],
-    })
-    assert created.status_code == 409
-    assert created.json()["code"] == "ROOM_NOT_AVAILABLE"
+    context = client.get(f"{path}/room-context/ROOM-17").json()
+    assert context["can_order"] is True and context["room_number"] == "17"
+    payload = {"room_code": context["room_code"], "items": [{"menu_item_id": "menu-noodles", "quantity": 1}]}
+    created = client.post(f"{path}/orders", json=payload)
+    assert created.status_code == 201, created.text
+    order_no = created.json()["order_no"]
+    payment = client.post(f"/api/v1/orders/{order_no}/payments", json={"method": "wechat"})
+    assert payment.status_code == 201, payment.text
+    assert client.post(f"/api/v1/payments/{payment.json()['payment_no']}/mock-confirm").status_code == 200
+    queue = client.get("/api/v1/operations/dining/orders", headers=merchant_headers).json()
+    entry = next(item for item in queue if item["order_no"] == order_no)
+    assert entry["fulfillment_status"] == "QUEUED" and entry["room_number"] == "17"
+
+    qr = db.scalar(select(RoomQrCode).where(RoomQrCode.code == "ROOM-17"))
+    qr.active = False
+    db.commit()
+    assert client.get(f"{path}/room-context/ROOM-17").status_code == 404
+    assert client.post(f"{path}/orders", json=payload).status_code == 404

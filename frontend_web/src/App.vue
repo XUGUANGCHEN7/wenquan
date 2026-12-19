@@ -47,6 +47,7 @@ const groups: NavGroup[] = [
     label: "运营辅助",
     items: [
       { path: "/access", label: "手牌柜位", roles: ["frontdesk", "admin"] },
+      { path: "/refund-review", label: "退款审核", roles: ["finance", "admin"] },
       { path: "/exceptions", label: "异常看板", roles: ["frontdesk", "finance", "admin"] },
     ],
   },

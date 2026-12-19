@@ -6,6 +6,7 @@ import { transformSync } from 'esbuild'
 import * as vue from 'vue'
 import * as money from '../src/utils/money.js'
 import * as orders from '../src/pages/member-orders/model.js'
+import { detailPresentation } from '../src/pages/member-orders/detail-state.js'
 import * as navigation from '../src/pages/member-orders/navigation.js'
 import { safeMemberTarget } from '../src/utils/session.js'
 
@@ -42,6 +43,26 @@ function env() {
   const api={loginMemberPreview:async()=>({access_token:'preview-token'}),request:async(path)=>{calls.push(path); if(path==='/members/me')return{nickname:'真实昵称',phone_masked:'138****1234'}; if(path==='/wallet/balance')return{available_cents:7400}; return{}},showError(){}}
   return { storage,moves,calls,session,api,setToken:v=>{token=v} }
 }
+
+test('guests can read multiline contact text and fall back to local instructions offline', async () => {
+  const e = env()
+  e.setToken('')
+  const text = '前台咨询\n每日 09:00–21:00'
+  e.api.request = async (path, options) => {
+    e.calls.push([path, options.auth])
+    return { text }
+  }
+  const page = mount('member-service', e.api, e.session)
+  await page.load({ section: 'contact' })
+  assert.deepEqual(e.calls, [['/catalog/contact', false]])
+  assert.equal(page.state.contactText.value, text)
+  e.api.request = async () => { throw new Error('offline') }
+  const offline = mount('member-service', e.api, e.session)
+  await offline.load({ section: 'contact' })
+  assert.equal(offline.state.contactText.value, '')
+  assert.equal(offline.state.loading.value, false)
+  assert.deepEqual(e.moves, [])
+})
 
 test('member center keeps the member number inside personal information', () => {
   const page = fs.readFileSync(new URL('../src/pages/mine/index.vue', import.meta.url), 'utf8')
@@ -215,14 +236,18 @@ test('personal information offers logout with confirmation and server-side sessi
   e.api.request=async()=>({});await p.state.logout();assert.equal(e.session.getToken(),'');assert.equal(e.moves.pop(),'/pages/mine/index')
 })
 test('order entry consumes category and refund/card filters without changing status meanings',async()=>{
+  const ticketOrder = { id: 't', order_no: 'T', order_type: 'TICKET', status: 'PAID' }
+  const ticketDetail = { tickets: [{ status: 'UNUSED', category: 'CHILD', ticket_no: 'TV' }] }
   const e=env();e.api.request=async path=>path==='/orders'?[
-    {id:'t',order_no:'T',order_type:'TICKET',status:'PAID'},
+    ticketOrder,
     {id:'p',order_no:'P',order_type:'PRIVATE',business_id:'B',status:'PAID'},
     {id:'r',order_no:'R',order_type:'RECHARGE',status:'REFUNDED'},
     {id:'d',order_no:'D',order_type:'DINING',status:'PAID'},
-  ]:path.startsWith('/tickets/')?{tickets:[{status:'UNUSED',ticket_no:'TV'}]}:{voucher_status:'USED',booking_status:'COMPLETED'}
+  ]:path.startsWith('/tickets/')?ticketDetail:{voucher_status:'USED',booking_status:'COMPLETED'}
   const p=mount('member-orders',e.api,e.session)
   e.storage.set('member_order_filter','TICKET');await p.show();assert.deepEqual(p.state.cards.value.map(o=>o.order_no),['T'])
+  assert.equal(p.state.cards.value[0].summary, '儿童、老人票 × 1')
+  assert.equal(detailPresentation({ ...ticketOrder, ...ticketDetail }).tickets[0].categoryLabel, '儿童、老人票')
   e.storage.set('member_order_filter','PRIVATE');await p.show();assert.equal(p.state.cards.value.length,1);assert.equal(p.state.cards.value[0].order_no,'P')
   e.storage.set('member_order_filter','REFUND');await p.show();assert.deepEqual(p.state.cards.value.map(o=>o.order_no),['R'])
   e.storage.set('member_order_filter','VOUCHERS');await p.show();assert.deepEqual(p.state.cards.value.map(o=>o.order_no),['T'])

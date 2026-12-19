@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+import re
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -33,6 +34,17 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.app_env.lower() == "production"
+
+    @property
+    def web_origins(self) -> list[str]:
+        origins = [self.web_origin]
+        if self.app_env.lower() == "development":
+            loopback = re.fullmatch(r"(https?://)(localhost|127\.0\.0\.1)(:\d+)?", self.web_origin)
+            if loopback:
+                scheme, host, port = loopback.groups()
+                alias = "127.0.0.1" if host == "localhost" else "localhost"
+                origins.append(f"{scheme}{alias}{port or ''}")
+        return origins
 
 
 @lru_cache

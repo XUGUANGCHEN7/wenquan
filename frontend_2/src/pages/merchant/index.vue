@@ -168,7 +168,7 @@ function clearCartAndBack() {
 
           <text class="menu-heading">点餐菜单</text>
           <view v-if="!canOrder" class="merchant-notice">
-            <text>{{ ROOM_ORDERING_HINT }}</text>
+            <text>{{ diningLocation.message || ROOM_ORDERING_HINT }}</text>
           </view>
           <view v-else class="menu-layout">
             <scroll-view class="category-rail" scroll-y>

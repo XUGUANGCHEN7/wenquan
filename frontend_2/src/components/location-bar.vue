@@ -7,7 +7,6 @@ import {
   locationHint,
   loadLocation,
   requestRoomContext,
-  ROOM_ORDERING_HINT,
   setPrivateRoom,
   setPublicRestaurant,
 } from "../utils/dining-store"
@@ -27,8 +26,8 @@ const pickerValue = ref([])
 const checking = ref(false)
 
 const options = computed(() => [
-  ...localRooms.value.filter((room) => room.can_order === true).map((room) => ({
-    label: `私汤房 · ${room.room_number}`,
+  ...localRooms.value.map((room) => ({
+    label: `私汤房 · ${room.room_number}${room.can_order === true ? "" : " · 暂不可下单"}`,
     value: `ROOM:${room.room_code}`,
     type: "room",
     room,
@@ -79,11 +78,12 @@ async function confirm(event) {
   checking.value = true
   try {
     const room = await requestRoomContext(roomCode)
-    if (room.can_order !== true) {
-      uni.showToast({ title: room.message || ROOM_ORDERING_HINT, icon: "none" })
-      return
-    }
-    setPrivateRoom({ roomCode, roomNumber: room.room_number, canOrder: true })
+    setPrivateRoom({
+      roomCode,
+      roomNumber: room.room_number,
+      canOrder: room.can_order === true,
+      message: room.message,
+    })
     emit("change", { type: "room", room })
   } catch {
     uni.showToast({ title: "房间状态读取失败，请重新选择", icon: "none" })

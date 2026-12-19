@@ -30,7 +30,6 @@ const orderEntries = [
 ]
 const serviceEntries = [
   { key: "profile", label: "个人信息", icon: "user" },
-  { key: "security", label: "账户安全", icon: "lock" },
   { key: "contact", label: "联系客服", icon: "phone" },
   { key: "notice", label: "预约须知", icon: "question-circle" },
   { key: "about", label: "关于我们", icon: "info-circle" },
@@ -260,7 +259,7 @@ async function devLogin() {
       </view>
       <view class="member-white-card">
         <view class="member-card-head"><text>常用服务</text></view>
-        <MemberEntryGrid :items="serviceEntries" :columns="5" @select="goService" />
+        <MemberEntryGrid :items="serviceEntries" @select="goService" />
       </view>
     </view>
   </view>

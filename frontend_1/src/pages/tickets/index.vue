@@ -134,7 +134,7 @@ async function submit() {
       </view>
       <view class="guest">
         <view>
-          <text>儿童票 · ¥{{ childDisplay }}</text>
+          <text>儿童、老人票 · ¥{{ childDisplay }}</text>
           <text>适用规则以商家为准</text>
         </view>
         <view class="counter">

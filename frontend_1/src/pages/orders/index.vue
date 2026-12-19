@@ -3,7 +3,7 @@ import { computed, ref } from "vue"
 import { onHide, onShow, onUnload } from "@dcloudio/uni-app"
 import { request } from "../../utils/api.js"
 import { getToken, redirectToLogin } from "../../utils/session.js"
-import { categories, createOrdersModel, presentOrder } from "./model.js"
+import { categories, createOrdersModel, presentOrder, refundSubmissionMessage } from "./model.js"
 import { getOrderExamples } from "./examples.js"
 import { orderDetailUrl } from "./navigation.js"
 
@@ -56,7 +56,10 @@ async function submitRefund() {
   refundError.value = ""
   try {
     const application = await model.submitRefund(refundTarget.value, refundReason.value)
-    if (application) { refundTarget.value = ""; uni.showToast({ title: state.exampleMode ? "示例申请已演示" : "申请已提交，等待审核", icon: "none" }) }
+    if (application) {
+      refundTarget.value = ""
+      uni.showToast({ title: refundSubmissionMessage(application, state.exampleMode), icon: "none" })
+    }
   } catch (error) { refundError.value = error.message || "申请失败，请重试" }
   finally { refundBusy.value = false }
 }
@@ -117,7 +120,7 @@ function goDetails(order) {
             <text class="order-description">{{ item.specification }}</text>
             <text v-if="item.date" class="order-date">{{ item.date }}</text>
             <text v-if="item.detail?.loading" class="order-detail-hint">正在读取{{ item.order_type === 'TICKET' ? '票券' : '预约' }}信息…</text>
-            <text v-if="item.refund_application?.status === 'REJECTED'" class="order-detail-hint">退款申请未通过：{{ item.refund_application.review_reason }}</text>
+            <text v-if="item.refund_application?.status === 'REJECTED'" class="order-detail-hint">退款申请未通过{{ item.refund_application.review_reason ? ' · ' + item.refund_application.review_reason : '' }}</text>
           </view>
           <view class="order-footer">
             <view class="order-amount">
@@ -133,12 +136,15 @@ function goDetails(order) {
       </view>
       <view v-if="refundTarget === item.order_no && item.canRefund" class="order-refund-form">
         <text>申请整单退款</text>
-        <text class="order-detail-hint">提交后等待审核，审核期间暂停核销。</text>
-        <textarea v-model="refundReason" class="order-refund-reason" maxlength="500" placeholder="请填写退款原因" />
+        <text v-if="item.order_type === 'TICKET'" class="order-detail-hint">确认后，整单票款 ¥{{ item.amount }} 将原路退回，票券将失效。</text>
+        <template v-else>
+          <text class="order-detail-hint">工作人员审批通过后发起原路退款。审批期间暂停核销。</text>
+          <textarea v-model="refundReason" class="order-refund-reason" maxlength="500" placeholder="请填写退款原因" />
+        </template>
         <text v-if="refundError" class="order-refund-error">{{ refundError }}</text>
         <view class="order-refund-actions">
           <button class="order-detail-button" :disabled="refundBusy" @tap="refundTarget = ''">取消</button>
-          <button class="order-detail-button" :disabled="refundBusy" @tap="submitRefund">{{ refundBusy ? '正在提交…' : '提交申请' }}</button>
+          <button class="order-detail-button" :disabled="refundBusy" @tap="submitRefund">{{ refundBusy ? '正在提交…' : item.order_type === 'TICKET' ? '确认退款' : '提交申请' }}</button>
         </view>
       </view>
 

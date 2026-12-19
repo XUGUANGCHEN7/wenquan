@@ -13,7 +13,7 @@ from app.modules.dining.catalog import merchant_description
 from app.modules.dining.service import DiningService
 from app.modules.orders.router import assert_order_access, order_dict
 from app.modules.payments.models import Order
-from app.modules.rooms.models import Room, RoomUse
+from app.modules.rooms.models import Room
 
 router = APIRouter(prefix="/api/v1/dining", tags=["dining"])
 
@@ -29,6 +29,7 @@ class DiningOrderRequest(BaseModel):
     dining_scene: Literal["PRIVATE_ROOM", "PUBLIC_RESTAURANT"] = "PRIVATE_ROOM"
     fulfillment_target: str = Field(default="", max_length=120)
     utensils: int | None = Field(default=None, ge=0, le=10, strict=True)
+    remark: str | None = Field(default=None, max_length=60)
     items: list[CartLine] = Field(min_length=1)
 
 
@@ -36,6 +37,7 @@ def food_dict(food: FoodOrder, order: Order) -> dict:
     is_public = food.dining_scene == "PUBLIC_RESTAURANT"
     return {**order_dict(order), "food_order_id": food.id,
             "pickup_no": f"Q{food.pickup_number:04d}", "utensils": food.utensils,
+            "remark": food.remark,
             "dining_scene": food.dining_scene,
             "fulfillment_target": food.fulfillment_target,
             "location_label": (food.fulfillment_target or "公共餐厅 · 到店取餐")
@@ -53,8 +55,8 @@ def selectable_rooms(session: Session = Depends(get_db)):
     rows = session.execute(select(RoomQrCode, Room).join(
         Room, RoomQrCode.room_id == Room.id).where(RoomQrCode.active.is_(True), Room.in_inventory.is_(True))
         .order_by(func.length(Room.number), Room.number)).all()
-    occupied = set(session.scalars(DiningService.orderable_room_uses().with_only_columns(RoomUse.room_id)))
-    return [{"room_code": qr.code, "room_number": room.number, "can_order": room.id in occupied}
+    orderable = set(session.scalars(DiningService.orderable_rooms().with_only_columns(Room.id)))
+    return [{"room_code": qr.code, "room_number": room.number, "can_order": room.id in orderable}
             for qr, room in rows]
 
 
@@ -71,15 +73,10 @@ def merchants(session: Session = Depends(get_db)):
 
 @router.get("/room-context/{room_code}")
 def room_context(room_code: str, session: Session = Depends(get_db)):
-    qr = session.scalar(select(RoomQrCode).where(RoomQrCode.code == room_code.upper()))
-    if qr is None or not qr.active:
-        raise ApiError(404, "ROOM_CODE_INVALID", "Room code is invalid or disabled")
-    room = session.get(Room, qr.room_id)
-    if not room.in_inventory:
-        raise ApiError(404, "ROOM_CODE_INVALID", "Room code is invalid or disabled")
-    use = DiningService.orderable_use_for_room(session, room.id)
-    return {"room_code": qr.code, "room_number": room.number, "can_order": use is not None,
-            "message": None if use else "仅使用中的私汤房可点餐"}
+    qr, room = DiningService.room_for_code(session, room_code)
+    can_order = DiningService.can_order_to_room(session, room.id)
+    return {"room_code": qr.code, "room_number": room.number, "can_order": can_order,
+            "message": None if can_order else "此私汤房暂停送餐，请选择其他地点"}
 
 
 @router.get("/menu")
@@ -101,7 +98,7 @@ def create_order(payload: DiningOrderRequest, auth: OptionalAuth, session: Sessi
         session, member_id=member_id, room_code=payload.room_code,
         items=[(line.menu_item_id, line.quantity) for line in payload.items],
         dining_scene=payload.dining_scene, fulfillment_target=payload.fulfillment_target,
-        utensils=payload.utensils)
+        utensils=payload.utensils, remark=payload.remark)
     session.commit()
     return food_dict(food, order)
 

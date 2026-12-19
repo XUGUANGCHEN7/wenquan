@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+import pytest
 
 
 def test_health_and_versioned_openapi(client: TestClient):
@@ -50,3 +51,31 @@ def test_development_login_is_explicitly_unavailable_in_production(client: TestC
     assert response.json()["code"] == "DEV_AUTH_DISABLED"
     static_token = client.get("/api/v1/auth/me", headers={"Authorization": "Bearer dev-admin"})
     assert static_token.status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("environment", "configured_origin", "request_origin", "status"),
+    [
+        ("development", "http://localhost:5173", "http://127.0.0.1:5173", 200),
+        ("development", "http://127.0.0.1:5174", "http://localhost:5174", 200),
+        ("development", "http://localhost:5173", "http://localhost:5174", 400),
+        ("development", "https://ops.example", "http://127.0.0.1:5173", 400),
+        ("development", "http://localhost:5173", "https://unrelated.example", 400),
+        ("production", "http://localhost:5173", "http://127.0.0.1:5173", 400),
+        ("production", "https://ops.example", "https://ops.example", 200),
+    ],
+)
+def test_dev_login_cors_preflight(client, monkeypatch, environment, configured_origin, request_origin, status):
+    from app.core.config import get_settings
+    from app.main import create_app
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "app_env", environment)
+    monkeypatch.setattr(settings, "web_origin", configured_origin)
+    response = TestClient(create_app()).options("/api/v1/auth/dev", headers={
+        "Origin": request_origin,
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "content-type",
+    })
+    assert response.status_code == status, response.text
+    assert response.headers.get("access-control-allow-origin") == (request_origin if status == 200 else None)

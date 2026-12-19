@@ -136,7 +136,7 @@ async function submit() {
   submitting.value = true
   const submittedMerchantId = merchantId.value
   try {
-    // 公共餐厅不选择餐具，私汤房保存顾客选择的份数；remark 仍为后续接入字段。
+    // 两种点餐场景都可填写备注，只有私汤房可选餐具份数。
     // 公共餐厅不绑定房间，一期统一按“到店取餐”履约；桌号/取餐点字段规则待业务确认。
     const order = await request("/dining/orders", {
       method: "POST",

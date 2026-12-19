@@ -5,10 +5,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.modules.catalog.models import RechargeActivity, RechargeActivityWindow
+from app.modules.catalog.models import BusinessConfig, RechargeActivity, RechargeActivityWindow
 from app.modules.tickets.service import TicketService
 
 router = APIRouter(prefix="/api/v1/catalog", tags=["catalog"])
+
+
+@router.get("/contact")
+def contact(session: Session = Depends(get_db)):
+    record = session.get(BusinessConfig, "business_contact")
+    return {"text": record.description if record else ""}
 
 
 @router.get("/business-hours")

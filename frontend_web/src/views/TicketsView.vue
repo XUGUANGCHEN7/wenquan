@@ -5,9 +5,11 @@ import { api } from "../api"
 import { useAuthStore } from "../stores/auth"
 import { formatDateTime, formatMoney } from "../utils/format"
 import PageHeader from "../components/PageHeader.vue"
+import CopyableValue from "../components/CopyableValue.vue"
 import StatusBadge from "../components/StatusBadge.vue"
 import VerificationHistory from "../components/VerificationHistory.vue"
-import { createTicketVerification, type BatchResult, type TicketOrderLookup } from "./ticketVerification"
+import { createTicketVerification, type BatchResult } from "./ticketVerification"
+import { lookupVerificationOrder } from "./operations"
 
 const lockers = ref<AccessOverview["lockers"]>([])
 const lockerError = ref("")
@@ -28,7 +30,7 @@ onMounted(loadLockers)
 const auth = useAuthStore()
 const model = createTicketVerification({
   lookup: async code => {
-    const [order] = await Promise.all([api.get<TicketOrderLookup>(`/operations/orders/${encodeURIComponent(code)}`), loadLockers()])
+    const [order] = await Promise.all([lookupVerificationOrder(code), loadLockers()])
     return order
   },
   admit: payload => api.post<BatchResult>("/operations/tickets/admit-batch", payload),
@@ -80,8 +82,13 @@ function statusLabel(status: string) { return ({ UNUSED: "待使用", USED: "已
             <strong class="ticket-order-number">{{ state.order.order_no }}</strong>
             <div class="ticket-order-amount">¥{{ formatMoney(state.order.amount_cents) }}</div>
             <dl class="ticket-order-fields">
-              <div><dt>所属会员</dt><dd>{{ state.order.member?.nickname ?? "—" }}<span v-if="state.order.member?.phone_masked" class="member-phone">{{ state.order.member.phone_masked }}</span></dd></div>
-              <div><dt>购票预留电话</dt><dd>{{ state.order.contact_phone || '未预留' }}</dd></div>
+              <div><dt>所属会员</dt><dd>
+                <CopyableValue :value="state.order.member?.nickname" label="会员昵称" />
+                <span v-if="state.order.member?.phone_masked" class="member-phone">{{ state.order.member.phone_masked }}</span>
+              </dd></div>
+              <div><dt>购票预留电话</dt><dd>
+                <CopyableValue :value="state.order.contact_phone" label="购票预留电话" empty-text="未预留" />
+              </dd></div>
               <div><dt>支付方式</dt><dd>{{ state.order.payment_method === 'WECHAT' ? '微信支付' : state.order.payment_method === 'BALANCE' ? '余额支付' : state.order.payment_method ?? '—' }}</dd></div>
               <div v-if="state.order.visit_date"><dt>入园日期</dt><dd>{{ state.order.visit_date }}</dd></div>
               <template v-if="state.order.day_type">
@@ -111,7 +118,7 @@ function statusLabel(status: string) { return ({ UNUSED: "待使用", USED: "已
                 <thead><tr><th class="ticket-check-column"><input type="checkbox" aria-label="全选可核销票券" :checked="allSelected" :indeterminate="selectedTickets.length > 0 && !allSelected" :disabled="!canOperate || state.busy || eligibleTickets.length === 0" @change="model.selectAll(($event.target as HTMLInputElement).checked)" /></th><th>票券号 / 类型</th><th>价格</th><th>状态</th><th>{{ isAutomatic ? '本次柜区' : '本次柜位' }}</th></tr></thead>
                 <tbody><tr v-for="ticket in state.order.tickets ?? []" :key="ticket.ticket_no">
                   <td><input v-model="state.selected" type="checkbox" :value="ticket.ticket_no" :aria-label="'选择票券 ' + ticket.ticket_no" :disabled="!canOperate || state.busy || !ticket.can_admit || ticket.status !== 'UNUSED' || state.order.status !== 'PAID' || state.order.refund_application?.status === 'PENDING'" /></td>
-                  <td><span class="mono ticket-number">{{ ticket.ticket_no }}</span><span class="ticket-category">{{ ticket.category === 'ADULT' ? '成人票' : ticket.category === 'CHILD' ? '儿童票' : ticket.category }}</span></td>
+                  <td><span class="mono ticket-number">{{ ticket.ticket_no }}</span><span class="ticket-category">{{ ticket.category === 'ADULT' ? '成人票' : ticket.category === 'CHILD' ? '儿童、老人票' : ticket.category }}</span></td>
                   <td>¥{{ formatMoney(ticket.price_cents) }}</td>
                   <td><span class="ticket-status" :data-status="ticket.status">{{ statusLabel(ticket.status) }}</span></td>
                   <td>
@@ -165,7 +172,7 @@ function statusLabel(status: string) { return ({ UNUSED: "待使用", USED: "已
             <td>{{ formatDateTime(item.verified_at, "Asia/Shanghai") }}</td>
             <td class="mono">{{ item.order_no }}</td>
             <td class="mono">{{ item.contact_phone || "—" }}</td>
-            <td>{{ item.category === "ADULT" ? "成人票" : item.category === "CHILD" ? "儿童票" : item.category }}</td>
+            <td>{{ item.category === "ADULT" ? "成人票" : item.category === "CHILD" ? "儿童、老人票" : item.category }}</td>
             <td>{{ item.locker_number ?? "—" }}</td>
           </tr>
         </tbody>

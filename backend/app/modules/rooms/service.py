@@ -7,7 +7,7 @@ from app.core.errors import ApiError
 from app.modules.audit import audit
 from app.modules.catalog.models import BusinessConfig
 from app.modules.common import new_business_no, new_id, utcnow
-from app.modules.payments.models import Order
+from app.modules.payments.models import AuditEvent, Order
 from app.modules.rooms.models import PrivateBooking, Room, RoomBlock, RoomUse
 
 SLOT_TIMES = (
@@ -19,6 +19,17 @@ ACTIVE_BOOKING_STATES = ("CONFIRMED", "IN_USE")
 
 
 class RoomService:
+    @staticmethod
+    def assignment_recorded_at():
+        # Assignment is recorded at the operation time, independent of the room use interval.
+        return (
+            select(func.min(AuditEvent.created_at))
+            .where(AuditEvent.action == "ROOM_ASSIGNED", AuditEvent.entity_type == "private_booking",
+                   AuditEvent.entity_id == PrivateBooking.id)
+            .correlate(PrivateBooking)
+            .scalar_subquery()
+        )
+
     @staticmethod
     def resize(session: Session, total: int, *, previous_total: int | None, operator: str, request_id: str):
         from app.modules.dining.models import RoomQrCode

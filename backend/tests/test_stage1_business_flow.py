@@ -67,7 +67,7 @@ def test_recharge_ticket_room_dining_refund_and_ledger(
          {"reason": "Development integration"}, frontdesk_headers)
     room = next(row for row in get("/operations/rooms/board", frontdesk_headers) if row["number"] == "02")
     assert room["status"] == "FREE"
-    assert get("/dining/room-context/ROOM-02")["can_order"] is False
+    assert get("/dining/room-context/ROOM-02")["can_order"] is True
 
     refundable = post("/tickets/orders", {"contact_phone": "13800138000", "visit_date": str(visit), "adult_count": 1,
                         "child_count": 0}, member_headers, 201)

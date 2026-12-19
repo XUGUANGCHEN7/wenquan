@@ -1,6 +1,6 @@
 from datetime import date, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
@@ -129,9 +129,10 @@ class TicketService:
         error = TicketService.eligibility_error(session, batch)
         if error:
             raise ApiError(409, *error)
-        ticket.status = "USED"
-        ticket.used_at = utcnow()
-        ticket.used_by = operator
+        updated = session.execute(update(Ticket).where(Ticket.id == ticket.id, Ticket.status == "UNUSED")
+                                  .values(status="USED", used_at=utcnow(), used_by=operator))
+        if updated.rowcount != 1:
+            raise ApiError(409, "TICKET_NOT_ADMITTABLE", "Ticket is not valid for admission")
         admission = Admission(id=new_id("adm"), ticket_id=ticket.id, operator=operator, request_id=request_id)
         session.add(admission)
         session.flush()

@@ -40,6 +40,19 @@ def test_every_line_fits_58mm_paper():
         assert _display_width(line) <= LINE_WIDTH
 
 
+def test_customer_remark_wraps_and_is_safe_for_raw_printing():
+    remark = "少辣不放葱" * 12
+    payload = {**PAYLOAD, "remark": remark}
+    text = render_text(payload)
+    assert "顾客备注：" + remark in "".join(text.split())
+    assert all(_display_width(line) <= LINE_WIDTH for line in text.splitlines())
+    assert "顾客备注：少辣".encode("gbk") in build_food_ticket(payload)
+    assert b"\x1b@" not in build_food_ticket({**PAYLOAD, "remark": "少辣\x1b@不要葱"})[2:]
+    for empty in (None, "", "   "):
+        assert render_text({**PAYLOAD, "remark": empty}) == render_text(PAYLOAD)
+    assert "顾客备注" not in render_text(PAYLOAD)
+
+
 def test_ticket_is_escpos_and_gbk_encoded():
     data = build_food_ticket(PAYLOAD)
     assert data.startswith(b"\x1b@")

@@ -73,17 +73,19 @@ async function environment({ failPayment = false, scene = "PUBLIC_RESTAURANT" } 
     return { state, load: options => load(options) }
   }
   return { cart, page, urls, orders, errors, payments, alerts, saved,
-    endRoomUse: () => { serverCanOrder = false } }
+    suspendRoomDelivery: () => { serverCanOrder = false } }
 }
 
-test("public checkout omits utensils while private checkout saves the chosen count; both show pickup number", async () => {
+test("both checkout scenes send the trimmed remark and show pickup number, only private rooms send utensils", async () => {
   for (const scene of ["PUBLIC_RESTAURANT", "PRIVATE_ROOM"]) {
     const e = await environment({ scene })
     e.cart.setItemQuantity(products[0], merchants[0], 1)
     const checkout = e.page("checkout")
     await checkout.load({ merchant_id: "A" })
     checkout.state.changeUtensils(1)
+    checkout.state.remark.value = "  少辣，不放香菜  "
     await checkout.state.submit()
+    assert.equal(e.orders[0].remark, "少辣，不放香菜")
     if (scene === "PRIVATE_ROOM") assert.equal(e.orders[0].utensils, 3)
     else assert.equal(Object.hasOwn(e.orders[0], "utensils"), false)
     assert.match(e.alerts[0].msg, /取餐号：Q0123/)
@@ -111,13 +113,13 @@ test("stacked merchant pages keep their own quantities and checkout destinations
   assert.equal(b.state.cartCount.value, 1)
 })
 
-test("merchant blocks adding items and checkout after a private room ends", async () => {
+test("merchant blocks adding items and checkout when room delivery is suspended", async () => {
   const e = await environment({ scene: "PRIVATE_ROOM" })
   const merchant = e.page("merchant")
   await merchant.load({ merchant_id: "A" })
   await merchant.state.changeQuantity(products[0], 1)
   assert.equal(merchant.state.cartCount.value, 1)
-  e.endRoomUse()
+  e.suspendRoomDelivery()
   await merchant.state.changeQuantity(products[0], 1)
   await merchant.state.goCheckout()
   assert.equal(merchant.state.cartCount.value, 1)

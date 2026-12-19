@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue"
 import { api } from "../api"
+import { loadExceptions } from "./operations"
 import { useAuthStore } from "../stores/auth"
 import type { Exceptions, RoomBoardItem } from "../api/types"
 import { statusText } from "../utils/format"
@@ -27,7 +28,7 @@ async function load() {
   try {
     status.value = await api.get<Record<string, string>>("/operations/status")
     const requests: Promise<unknown>[] = []
-    if (canViewExceptions.value) requests.push(api.get<Exceptions>("/operations/exceptions").then((data) => { exceptions.value = data }))
+    if (canViewExceptions.value) requests.push(loadExceptions().then((data) => { exceptions.value = data }))
     if (canViewRooms.value) requests.push(api.get<RoomBoardItem[]>("/operations/rooms/board").then((data) => { rooms.value = data }))
     if (canViewSummary.value) requests.push(api.get("/operations/verification-summary").then((data) => { summary.value = data as typeof summary.value }))
     await Promise.all(requests)

@@ -45,6 +45,16 @@
   overflow-wrap: anywhere;
 }
 .order-meta { margin-top: 16rpx; color: var(--sn-muted); font-size: 20rpx; }
+.order-remark {
+  margin-top: 16rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 14rpx;
+  background: var(--sn-paper);
+  color: var(--sn-green-deep);
+  font-size: 24rpx;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
 .order-pickup { display: inline-block; max-width: 100%; overflow-wrap: anywhere; margin-top: 14rpx; padding: 7rpx 16rpx; border-radius: 12rpx; background: #f6ecd9; color: #76572b; font-size: 27rpx; font-weight: 700; }
 .order-line {
   margin-top: 14rpx;

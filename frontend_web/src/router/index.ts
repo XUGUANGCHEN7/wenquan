@@ -12,6 +12,7 @@ const router = createRouter({
     { path: "/dining", name: "dining", component: () => import("../views/DiningView.vue"), meta: { roles: ["merchant", "frontdesk", "admin"] } },
     { path: "/access", name: "access", component: () => import("../views/AccessView.vue"), meta: { roles: ["frontdesk", "admin"] } },
     { path: "/wallet", name: "wallet", component: () => import("../views/WalletView.vue"), meta: { roles: ["finance", "admin"] } },
+    { path: "/refund-review", name: "refund-review", component: () => import("../views/RefundReviewView.vue"), meta: { roles: ["finance", "admin"] } },
     { path: "/exceptions", name: "exceptions", component: () => import("../views/ExceptionsView.vue"), meta: { roles: ["frontdesk", "finance", "admin"] } },
     { path: "/reports", name: "reports", component: () => import("../views/ReportsView.vue"), meta: { roles: ["finance", "admin"] } },
     { path: "/merchants", name: "merchants", component: () => import("../views/MerchantMenuView.vue"), meta: { roles: ["admin"] } },

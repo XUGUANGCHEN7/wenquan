@@ -18,13 +18,16 @@ test("member app excludes dining orders from all categories and refunds", async 
 
 test("order presentation keeps payment and admission semantics distinct", async () => {
   const { presentOrder } = await api()
-  const paid = presentOrder(ticket, { visit_date: "2026-11-13", tickets: [{ category: "ADULT", status: "USED" }, { category: "CHILD", status: "UNUSED" }] })
+  const { detailPresentation } = await import("../src/pages/orders/detail-state.js")
+  const detail = { visit_date: "2026-11-13", tickets: [{ category: "ADULT", status: "USED" }, { category: "CHILD", status: "UNUSED" }] }
+  const paid = presentOrder(ticket, detail)
   assert.equal(paid.title, "公共浴池门票")
   assert.equal(paid.statusLabel, "待使用")
   assert.equal(paid.amount, "58.00")
   assert.equal(paid.amountLabel, "实付")
   assert.equal(paid.date, "入园日期 2026.11.13")
-  assert.equal(paid.summary, "成人票 × 1 · 儿童票 × 1")
+  assert.equal(paid.summary, "成人票 × 1 · 儿童、老人票 × 1")
+  assert.equal(detailPresentation({ ...ticket, ...detail }).tickets[1].categoryLabel, "儿童、老人票")
   assert.equal(presentOrder(room, { visit_date: "2026-11-14", room_number: null }).summary, "到店后由前台分房")
   assert.equal(presentOrder(room, { room_number: "008" }).summary, "已分房 008 号")
   assert.equal(presentOrder(room).amountLabel, "应付")
@@ -79,6 +82,23 @@ test("refund submission uses the member endpoint and excludes used/recharge orde
   assert.equal(posts[0].path, "/orders/T1/refund-application")
   assert.equal(presentOrder(model.state.orders[0], model.state.details.T1.data).statusLabel, "退款审核中")
   await assert.rejects(model.submitRefund("T1", "重复申请"))
+})
+
+test("an unused public ticket can be refunded without entering a reason and displays the channel result", async () => {
+  const { createOrdersModel, presentOrder, refundSubmissionMessage } = await api()
+  const model = createOrdersModel({ getToken: () => "token", request: async (path, options) => {
+    if (options?.method === "POST") {
+      assert.equal(path, "/orders/T1/refund-application")
+      assert.ok(options.data.reason)
+      return { status: "APPROVED", refund_status: "SUCCESS" }
+    }
+    return path === "/orders" ? [{ ...ticket, refund_application: null }] : { tickets: [{ ticket_no: "TC1", status: "UNUSED" }] }
+  } })
+  await model.load()
+  const refund = await model.submitRefund("T1", "")
+  assert.equal(presentOrder(model.state.orders[0], model.state.details.T1.data).statusLabel, "已退款")
+  assert.equal(refundSubmissionMessage(refund, false), "退款成功，已原路退回")
+  assert.equal(refundSubmissionMessage({ status: "APPROVED", refund_status: "UNKNOWN" }, false), "退款处理中，请留意到账")
 })
 
 test("category filters use order_type and preserve source order", async () => {

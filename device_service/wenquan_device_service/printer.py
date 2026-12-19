@@ -94,6 +94,12 @@ def ticket_blocks(payload: dict) -> list[dict]:
     blocks.append({"text": f"合计：￥{amount_cents / 100:.2f}", "bold": True})
     if isinstance(utensils, int):
         blocks.append({"text": f"餐具：{utensils} 份"})
+    # Customer text goes to an ESC/POS printer. Keep control bytes out of the raw stream.
+    remark = str(payload.get("remark") or "")
+    remark = "".join(char if char.isprintable() else " " for char in remark).strip()
+    if remark:
+        for chunk in _labeled("顾客备注", remark):
+            blocks.append({"text": chunk, "bold": True})
     blocks.append({"text": "-" * LINE_WIDTH})
     blocks.append({"text": "请凭取餐号取餐", "align": "center"})
     blocks.append({"text": "祝您用餐愉快", "align": "center"})

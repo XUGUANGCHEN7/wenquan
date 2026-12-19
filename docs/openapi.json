@@ -4122,6 +4122,69 @@
           }
         }
       }
+    },
+    "/api/v1/admin/contact": {
+      "put": {
+        "tags": [
+          "administration"
+        ],
+        "summary": "Save Contact",
+        "operationId": "save_contact_api_v1_admin_contact_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/catalog/contact": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Contact",
+        "operationId": "contact_api_v1_catalog_contact_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4590,6 +4653,18 @@
               }
             ],
             "title": "Utensils"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
           },
           "items": {
             "items": {
@@ -5373,7 +5448,8 @@
             "type": "integer",
             "maximum": 20.0,
             "minimum": 0.0,
-            "title": "Child Count"
+            "title": "Child Count",
+            "description": "儿童、老人票张数"
           }
         },
         "type": "object",
@@ -5488,6 +5564,26 @@
           "request_id"
         ],
         "title": "VerificationRequest"
+      },
+      "ContactRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Text"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "version"
+        ],
+        "title": "ContactRequest"
       }
     },
     "securitySchemes": {

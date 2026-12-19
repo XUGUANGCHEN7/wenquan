@@ -6,6 +6,7 @@ import { getToken, clearSession, redirectToLogin } from "../../utils/session.js"
 
 const section = ref("about")
 const profile = ref(null)
+const contactText = ref("")
 const loading = ref(false)
 const error = ref("")
 const loggingOut = ref(false)
@@ -13,6 +14,17 @@ const titles = { profile: "个人信息", security: "账户安全", contact: "�
 onLoad(async options => {
   section.value = Object.prototype.hasOwnProperty.call(titles, options.section) ? options.section : "about"
   uni.setNavigationBarTitle({ title: titles[section.value] })
+  if (section.value === "contact") {
+    loading.value = true
+    try {
+      const data = await request("/catalog/contact", { auth: false })
+      contactText.value = typeof data?.text === "string" ? data.text.trim() : ""
+    } catch {
+      contactText.value = ""
+    } finally {
+      loading.value = false
+    }
+  }
   if (["profile", "security"].includes(section.value)) {
     if (!getToken()) { redirectToLogin(`/pages/member-service/index?section=${section.value}`); return }
     await loadProfile()
@@ -44,7 +56,7 @@ async function logout() {
   <view class="member-service-page">
     <view class="service-panel">
       <text class="service-title">{{ titles[section] }}</text>
-      <text v-if="loading" class="service-copy">正在加载会员资料…</text>
+      <text v-if="loading" class="service-copy">正在加载…</text>
       <view v-else-if="error"><text class="service-error">{{ error }}</text><button @tap="loadProfile">重新加载</button></view>
       <template v-else-if="section === 'profile'">
         <view class="info-row"><text>会员号</text><text>{{ profile?.member_no || '暂未获取' }}</text></view>
@@ -73,8 +85,11 @@ async function logout() {
         <text class="service-copy">公共浴池门票付款后30天内有效，须符合工作日票或节假日票适用日期；节假日包含周六、周日及后台配置节假日。请在订单详情查看票券及核验二维码。</text>
       </template>
       <template v-else-if="section === 'contact'">
-        <text class="service-copy">请联系蜀南温泉园区前台，或拨打园区现场公示的服务电话。</text>
-        <text class="service-copy">咨询订单、核销或退款时，可在订单详情复制订单号，供前台查询核对。</text>
+        <text v-if="contactText" class="service-copy contact-text" user-select>{{ contactText }}</text>
+        <template v-else>
+          <text class="service-copy">请联系蜀南温泉园区前台，或拨打园区现场公示的服务电话。</text>
+          <text class="service-copy">咨询订单、核销或退款时，可在订单详情复制订单号，供前台查询核对。</text>
+        </template>
       </template>
       <template v-else>
         <text class="service-copy">蜀南温泉会员中心</text>
@@ -89,6 +104,7 @@ async function logout() {
 .service-panel { padding: 30rpx; border-radius: 26rpx; background: #fff; }
 .service-title { display: block; margin-bottom: 26rpx; font-size: 32rpx; font-weight: 600; }
 .service-copy { display: block; margin: 22rpx 0; font-size: 26rpx; line-height: 1.9; color: #687a70; }
+.contact-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .info-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 24rpx; padding: 24rpx 0; border-bottom: 1rpx solid #eee9df; font-size: 26rpx; }
 .info-row > text:last-child { max-width: 70%; text-align: right; overflow-wrap: anywhere; }
 .profile-logout-button {

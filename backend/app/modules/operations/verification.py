@@ -1,11 +1,10 @@
 from datetime import UTC, date, datetime, time, timedelta
 from hashlib import sha256
-import re
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import Select, false, func, or_, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
@@ -16,6 +15,7 @@ from app.modules.access.models import Locker, ManualLockerUse
 from app.modules.audit import audit
 from app.modules.common import utcnow
 from app.modules.identity.models import Member
+from app.modules.identity.phone_search import phone_matches
 from app.modules.identity.sessions import profile
 from app.modules.payments.models import AuditEvent, Order
 from app.modules.rooms.models import PrivateBooking, Room, RoomUse
@@ -93,18 +93,6 @@ def _history_page(session: Session, query: Select, page: int, page_size: int):
     return {"items": items, "total": total, "page": page, "page_size": page_size}
 
 
-def _history_phone_matches(phone_column, code: str):
-    if not re.fullmatch(r"\+?[0-9][0-9 ()-]*", code):
-        return false()
-    digits = re.sub(r"[^0-9]", "", code)
-    mobile = re.fullmatch(r"(?:86)?(1[3-9][0-9]{9})", digits)
-    candidates = (mobile[1], f"86{mobile[1]}") if mobile else (digits,)
-    normalized = phone_column
-    for separator in " +-()":
-        normalized = func.replace(normalized, separator, "")
-    return normalized.in_(candidates)
-
-
 @router.get("/tickets/verification-history")
 def ticket_verification_history(auth: DeskAuth, code: str = Query(default="", max_length=80),
                                 page: int = Query(default=1, ge=1),
@@ -123,7 +111,7 @@ def ticket_verification_history(auth: DeskAuth, code: str = Query(default="", ma
     )
     if code := code.strip():
         query = query.where(or_(Order.order_no == code, Ticket.ticket_no == code,
-                                _history_phone_matches(TicketBatch.contact_phone, code)))
+                                phone_matches(TicketBatch.contact_phone, code)))
     return _history_page(session, query, page, page_size)
 
 
@@ -132,14 +120,7 @@ def private_verification_history(auth: DeskAuth, code: str = Query(default="", m
                                  page: int = Query(default=1, ge=1),
                                  page_size: int = Query(default=20, ge=1, le=100),
                                  session: Session = Depends(get_db)):
-    # The assignment event records the operation time even when the use interval was adjusted.
-    verified_at = (
-        select(func.min(AuditEvent.created_at))
-        .where(AuditEvent.action == "ROOM_ASSIGNED", AuditEvent.entity_type == "private_booking",
-               AuditEvent.entity_id == PrivateBooking.id)
-        .scalar_subquery()
-        .label("verified_at")
-    )
+    verified_at = RoomService.assignment_recorded_at().label("verified_at")
     query = (
         select(RoomUse.id, verified_at, Order.order_no,
                ("PV-" + PrivateBooking.id).label("ticket_no"), PrivateBooking.contact_phone,
@@ -153,7 +134,7 @@ def private_verification_history(auth: DeskAuth, code: str = Query(default="", m
     )
     if code := code.strip():
         query = query.where(or_(Order.order_no == code, PrivateBooking.id == code.removeprefix("PV-"),
-                                _history_phone_matches(PrivateBooking.contact_phone, code)))
+                                phone_matches(PrivateBooking.contact_phone, code)))
     return _history_page(session, query, page, page_size)
 
 

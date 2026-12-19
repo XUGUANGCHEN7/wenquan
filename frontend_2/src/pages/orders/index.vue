@@ -184,6 +184,7 @@ function goRoom() {
           <text>{{ line.name_snapshot }} × {{ line.quantity }}</text>
           <text>¥{{ line.price }}</text>
         </view>
+        <view v-if="order.remark" class="order-remark">订单备注　{{ order.remark }}</view>
         <view class="order-total">
           <text>订单合计</text>
           <text>¥{{ order.amount }}</text>

@@ -63,10 +63,11 @@ onLoad((options) => {
   loadLocation()
   loadCart()
   if (options?.scene || options?.q) {
-    const code = parseRoomCode(options)
-    setPrivateRoom({ roomCode: code, roomNumber: "", canOrder: false })
+    const code = parseRoomCode(options, null)
+    if (code) setPrivateRoom({ roomCode: code, roomNumber: "", canOrder: false })
+    else uni.showToast({ title: "房间码无效，请重新扫码或选择房号", icon: "none" })
   }
-  loadHome()
+  return loadHome()
 })
 
 onShow(() => {
@@ -129,7 +130,7 @@ function commitSearch() {
     <location-bar compact header-title="蜀道温泉点餐" />
     <view class="home-shell">
       <text v-if="!loading && !isPublicRestaurant && !diningLocation.canOrder" class="room-order-hint">
-        {{ ROOM_ORDERING_HINT }}
+        {{ diningLocation.message || ROOM_ORDERING_HINT }}
       </text>
       <wd-search
         v-model="keyword"

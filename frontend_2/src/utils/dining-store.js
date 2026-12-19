@@ -4,7 +4,7 @@ import { request } from "./api"
 
 const LOCATION_KEY = "dining_location"
 const PUBLIC_LABEL = "公共餐厅 · 到店取餐"
-export const ROOM_ORDERING_HINT = "请选择使用中的私汤房或公共餐厅"
+export const ROOM_ORDERING_HINT = "请选择可送餐的私汤房或公共餐厅"
 let selectionVersion = 0
 
 const state = reactive({

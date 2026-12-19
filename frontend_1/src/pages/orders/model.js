@@ -13,6 +13,14 @@ const types = {
 }
 const statuses = { PENDING: "待付款", PAID: "已支付", UNUSED: "待使用", COMPLETED: "已完成", CANCELLED: "已取消", CANCELED: "已取消", EXCEPTION: "人工处理中", REFUNDED: "已退款", REFUND_REVIEW: "退款审核中", REFUND_PROCESSING: "退款处理中" }
 
+export function refundSubmissionMessage(application, exampleMode) {
+  if (exampleMode) return "示例申请已演示"
+  if (application.refund_status === "SUCCESS") return "退款成功，已原路退回"
+  if (["FAILED", "CLOSED"].includes(application.refund_status)) return "退款异常，请联系园区"
+  if (application.status === "APPROVED") return "退款处理中，请留意到账"
+  return "申请已提交，等待审核"
+}
+
 export function presentOrder(order, detail) {
   const type = types[order.order_type] || { title: order.order_type, image: "" }
   let summary = "订单信息以实际记录为准", date = ""
@@ -20,7 +28,7 @@ export function presentOrder(order, detail) {
     const tickets = detail?.tickets || []
     const adults = Number.isInteger(detail?.adult_count) ? detail.adult_count : tickets.filter(ticket => ticket.category === "ADULT").length
     const children = Number.isInteger(detail?.child_count) ? detail.child_count : tickets.filter(ticket => ticket.category === "CHILD").length
-    summary = [adults && `成人票 × ${adults}`, children && `儿童票 × ${children}`].filter(Boolean).join(" · ") || "支付完成后逐人生成票券"
+    summary = [adults && `成人票 × ${adults}`, children && `儿童、老人票 × ${children}`].filter(Boolean).join(" · ") || "支付完成后逐人生成票券"
     if (!detail) summary = "查看入园日期与票券信息"
     if (detail?.visit_date) date = `入园日期 ${detail.visit_date.replaceAll("-", ".")}`
   } else if (order.order_type === "PRIVATE") {
@@ -45,7 +53,9 @@ export function presentOrder(order, detail) {
   const application = order.refund_application
   if (application?.status === "PENDING" && order.status === "PAID") statusKey = "REFUND_REVIEW"
   if (application?.status === "APPROVED" && order.status !== "REFUNDED") {
-    statusKey = application.refund_status === "SUCCESS" ? "REFUNDED" : application.refund_status === "FAILED" ? "EXCEPTION" : "REFUND_PROCESSING"
+    if (application.refund_status === "SUCCESS") statusKey = "REFUNDED"
+    else if (["FAILED", "CLOSED"].includes(application.refund_status)) statusKey = "EXCEPTION"
+    else statusKey = "REFUND_PROCESSING"
   }
   const voucherNumbers = order.status === "PENDING" ? [] : order.order_type === "TICKET"
     ? (detail?.tickets || []).map(ticket => ticket.ticket_no).filter(Boolean)
@@ -155,10 +165,12 @@ export function createOrdersModel({ request, getToken }) {
   async function submitRefund(orderNo, reason) {
     const order = state.orders.find(item => item.order_no === orderNo)
     if (!order || !presentOrder(order, state.details[orderNo]?.data).canRefund) throw new Error("此订单当前不可申请退款")
-    if (!reason.trim()) throw new Error("请填写退款原因")
+    const refundReason = reason.trim() || (order.order_type === "TICKET" ? "会员申请未核销门票整单退款" : "")
+    if (!refundReason) throw new Error("请填写退款原因")
     const generation = version, token = getToken()
-    const application = state.exampleMode ? { status: "PENDING", reason: reason.trim() }
-      : await request(`/orders/${encodeURIComponent(orderNo)}/refund-application`, { method: "POST", data: { reason: reason.trim() } })
+    const application = state.exampleMode
+      ? { status: order.order_type === "TICKET" ? "APPROVED" : "PENDING", reason: refundReason }
+      : await request(`/orders/${encodeURIComponent(orderNo)}/refund-application`, { method: "POST", data: { reason: refundReason } })
     if (generation !== version || (!state.exampleMode && token !== getToken())) return null
     order.refund_application = application
     return application

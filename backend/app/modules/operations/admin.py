@@ -4,7 +4,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.auth import AuthContext, Role, require_roles
@@ -29,6 +30,41 @@ class PriceRequest(BaseModel):
     child_cents: int = Field(ge=0)
     is_holiday: bool = False
     note: str = Field(default="", max_length=200)
+
+
+class ContactRequest(BaseModel):
+    text: str = Field(max_length=1000)
+    version: int = Field(ge=0)
+
+
+@router.put("/contact")
+def save_contact(payload: ContactRequest, request: Request, auth: AdminAuth,
+                 session: Session = Depends(get_db)):
+    # The description stores the public copy. The numeric value tracks edits from other tabs.
+    key = "business_contact"
+    text = payload.text.strip()
+    version = payload.version + 1
+    conflict = ApiError(409, "CONTACT_CHANGED", "客服内容已更新，请刷新后核对再保存")
+    if payload.version == 0:
+        session.add(BusinessConfig(key=key, value=version, description=text))
+        try:
+            session.flush()
+        except IntegrityError as exc:
+            session.rollback()
+            if session.get(BusinessConfig, key):
+                raise conflict from exc
+            raise
+    else:
+        result = session.execute(update(BusinessConfig).where(
+            BusinessConfig.key == key, BusinessConfig.value == payload.version
+        ).values(value=version, description=text))
+        if result.rowcount != 1:
+            raise conflict
+    audit(session, actor=auth.role, action="CONFIG_UPDATED", entity_type="business_config",
+          entity_id=key, before=str(payload.version), after=str(version),
+          reason="更新联系客服内容" if text else "恢复默认客服说明", request_id=request.state.request_id)
+    session.commit()
+    return {"text": text, "version": version}
 
 
 class BusinessHoursRequest(BaseModel):
@@ -118,7 +154,18 @@ class RoomCodeRequest(BaseModel):
 @router.get("/config")
 def configs(auth: AdminAuth, session: Session = Depends(get_db)):
     records = session.scalars(select(BusinessConfig).order_by(BusinessConfig.key)).all()
-    return [{"key": item.key, "value": item.value, "description": item.description} for item in records]
+    ticket_price_keys = {"ticket_child_cents", "ticket_weekday_child_cents", "ticket_holiday_child_cents"}
+    legacy_ticket_descriptions = {
+        "公共浴池儿童票价，单位：分": "公共浴池儿童、老人票价，单位：分",
+        "公共浴池分票种儿童价格，单位：分": "公共浴池分票种的儿童、老人票价，单位：分",
+    }
+    return [
+        {"key": item.key, "value": item.value, "description": (
+            legacy_ticket_descriptions.get(item.description, item.description)
+            if item.key in ticket_price_keys else item.description
+        )}
+        for item in records
+    ]
 
 
 @router.post("/media", status_code=201)

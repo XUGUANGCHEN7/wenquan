@@ -54,6 +54,7 @@ onMounted(load)
       <article v-for="order in orders" :key="order.id" class="order-card">
         <div class="order-card-head"><div><span class="room-label">{{ sceneLabel(order) }}</span><strong>{{ order.order_no }}</strong></div><StatusBadge :status="order.fulfillment_status" /></div>
         <div class="line-items"><span v-for="line in order.items" :key="line.name_snapshot">{{ line.name_snapshot }} × {{ line.quantity }}<small>{{ formatMoney(line.unit_price_cents) }}</small></span></div>
+        <div v-if="order.remark" class="order-remark"><strong>顾客备注</strong>{{ order.remark }}</div>
         <div class="order-meta"><strong>取餐号 {{ order.pickup_no }}</strong><span v-if="order.dining_scene === 'PRIVATE_ROOM' && order.utensils != null">餐具 {{ order.utensils }} 份</span></div>
         <div class="order-meta"><span>合计 ¥{{ formatMoney(order.amount_cents) }}</span><span>下单 {{ formatDateTime(order.created_at) }}</span><span>送达 {{ formatDateTime(order.delivered_at) }}</span></div>
         <button v-if="next[order.fulfillment_status]" class="button primary compact" @click="advance(order)">{{ sceneAction(order) }}</button>
@@ -61,3 +62,15 @@ onMounted(load)
     </div>
   </DataState>
 </template>
+
+<style scoped>
+.order-remark {
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--accent-soft);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.order-remark strong { margin-right: var(--space-2); }
+</style>

@@ -2,11 +2,12 @@
 import { computed, onBeforeUnmount, onMounted, ref, toRefs } from "vue"
 import { useRoute } from "vue-router"
 import { createPrivateVerification, type AssignmentOptions } from "./privateVerification"
-import type { TicketOrderLookup } from "./ticketVerification"
+import { lookupVerificationOrder } from "./operations"
 import { api } from "../api"
 import type { RoomBoardItem } from "../api/types"
 import { formatDateTime, formatMoney, statusText } from "../utils/format"
 import PageHeader from "../components/PageHeader.vue"
+import CopyableValue from "../components/CopyableValue.vue"
 import DataState from "../components/DataState.vue"
 import StatusBadge from "../components/StatusBadge.vue"
 import VerificationHistory from "../components/VerificationHistory.vue"
@@ -40,7 +41,7 @@ const purchasePageSize = 20
 let purchaseGeneration = 0
 const route = useRoute()
 const auth = useAuthStore()
-const verification = createPrivateVerification({ lookup: code => api.get<TicketOrderLookup>(`/operations/orders/${encodeURIComponent(code)}`),
+const verification = createPrivateVerification({ lookup: lookupVerificationOrder,
   availableRooms: (id, times) => api.get<AssignmentOptions>(`/operations/rooms/bookings/${encodeURIComponent(id)}/available-rooms?${new URLSearchParams({ ...times })}`),
   verify: payload => api.post<VerifyPrivateResult>("/operations/rooms/verify-code", payload) }, requestId)
 const { code: verifyCode, busy: verifyBusy, error: verifyError, notice: verifyNotice, result: verifyResult } = toRefs(verification.state)
@@ -159,8 +160,12 @@ async function loadPurchases(page = purchasePage.value) {
             <dl class="private-order-fields">
               <div><dt>订单金额</dt><dd class="private-order-amount">¥{{ formatMoney(verification.state.order.amount_cents) }}</dd></div>
               <div v-if="verification.state.order.private_booking"><dt>票券状态</dt><dd>{{ verification.state.order.private_booking.voucher_status === 'UNUSED' ? '待使用' : verification.state.order.private_booking.voucher_status === 'USED' ? '已核销' : '不可核销' }}</dd></div>
-              <div><dt>所属会员</dt><dd>{{ verification.state.order.member?.nickname ?? '—' }}</dd></div>
-              <div><dt>预留电话</dt><dd>{{ verification.state.order.private_booking?.contact_phone || '未预留' }}</dd></div>
+              <div><dt>所属会员</dt><dd>
+                <CopyableValue :value="verification.state.order.member?.nickname" label="会员昵称" />
+              </dd></div>
+              <div><dt>预留电话</dt><dd>
+                <CopyableValue :value="verification.state.order.private_booking?.contact_phone" label="预约预留电话" empty-text="未预留" />
+              </dd></div>
               <template v-if="verification.state.order.private_booking">
                 <div class="field-wide"><dt>预约时间</dt><dd>{{ formatDateTime(verification.state.order.private_booking.start_at) }} 至 {{ formatDateTime(verification.state.order.private_booking.end_at) }}</dd></div>
               </template>

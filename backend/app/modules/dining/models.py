@@ -62,7 +62,8 @@ class FoodOrder(Base):
     order_id: Mapped[str] = mapped_column(ForeignKey("orders.id"), unique=True, nullable=False)
     pickup_number: Mapped[int] = mapped_column(ForeignKey("dining_pickup_numbers.id", name="fk_food_orders_pickup_number"), nullable=False)
     utensils: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    # 私汤房送餐绑定当次使用记录；公共餐厅订单不绑定房间（两个房间字段为空）。
+    remark: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    # 保留旧订单的使用记录关联，新私汤送餐订单以 room_id 定位。
     room_use_id: Mapped[str | None] = mapped_column(ForeignKey("room_uses.id"), index=True, nullable=True)
     room_id: Mapped[str | None] = mapped_column(ForeignKey("rooms.id"), index=True, nullable=True)
     merchant_id: Mapped[str] = mapped_column(ForeignKey("merchants.id"), index=True, nullable=False)
