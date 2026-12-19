@@ -2,6 +2,27 @@
 
 该进程只主动向 FastAPI 发起 HTTPS 请求，领取并回传设备任务；云端无需访问园区内网。Mock 适配器仍负责卡片类任务，`PRINT_FOOD_TICKET` 走 ESC/POS 小票适配器。
 
+## 日常使用（推荐）
+
+双击 `打印机服务.bat`，按菜单操作：
+
+| 编号 | 功能 |
+| --- | --- |
+| 1 | 启动打印服务 |
+| 2 | 停止打印服务 |
+| 3 | 查看运行状态、打印机状态、最近任务 |
+| 4 | 查看日志 |
+| 5 | 重启 |
+| 6 | 设置开机自启 |
+| 7 | 取消开机自启 |
+| 8 | 编辑配置文件 |
+
+打印机名、后端地址、设备令牌在 `printer-service.config.json` 里修改。`printerName` 必须和 `Get-Printer` 显示的名称完全一致；不确定时按 `1`，脚本会列出本机打印机并让你选择。
+
+无线打印机接入、开机自启和演示部署步骤见 [演示部署与运行手册](../docs/demo-deployment.md)。
+
+## 手动调试
+
 ```powershell
 $env:WENQUAN_API_BASE="http://127.0.0.1:8000/api/v1"
 $env:WENQUAN_DEVICE_TOKEN="dev-device-service-change-me"
@@ -12,7 +33,7 @@ $env:WENQUAN_RESULT_JOURNAL=".\pending-device-result.json"
 $env:WENQUAN_PRINTER_NAME="DL-58P"   # Windows 打印队列名，Get-Printer 可查
 $env:WENQUAN_PRINTER_ENCODING="gbk"  # 得力 58mm 热敏机中文默认 GBK
 $env:WENQUAN_TASK_TYPES="PRINT_FOOD_TICKET" # 可选，只领取小票任务
-..\.venv\Scripts\python.exe -m wenquan_device_service.main
+.venv\Scripts\python.exe -m wenquan_device_service.main
 ```
 
 ## 58mm 小票打印机
@@ -33,7 +54,7 @@ $env:WENQUAN_TASK_TYPES="PRINT_FOOD_TICKET" # 可选，只领取小票任务
 ## 测试
 
 ```powershell
-..\.venv\Scripts\python.exe -m pytest -q
+.venv\Scripts\python.exe -m pytest -q
 ```
 
 ## 待样机验证

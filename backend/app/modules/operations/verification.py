@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta, timezone
 from hashlib import sha256
 from typing import Annotated, Literal
 
@@ -13,6 +13,7 @@ from app.core.database import get_db
 from app.core.errors import ApiError
 from app.modules.access.models import Locker, ManualLockerUse
 from app.modules.audit import audit
+from app.modules.catalog.business_hours import BEIJING
 from app.modules.common import utcnow
 from app.modules.identity.models import Member
 from app.modules.identity.phone_search import phone_matches
@@ -79,6 +80,37 @@ def verification_summary(auth: DeskFinanceAuth, report_date: date | None = None,
         RoomUse.actual_start_at >= start, RoomUse.actual_start_at < end)) or 0
     return {"report_date": day, "ticket_verifications": ticket_count,
             "private_verifications": private_count}
+
+
+@router.get("/verification-records")
+def verification_records(auth: DeskFinanceAuth, report_date: date | None = None,
+                         session: Session = Depends(get_db)):
+    day = report_date or datetime.now(BEIJING).date()
+    start = datetime.combine(day, time.min, tzinfo=BEIJING).astimezone(timezone.utc).replace(tzinfo=None)
+    end = start + timedelta(days=1)
+    rows = session.execute(
+        select(Admission, Ticket, Order, Locker)
+        .join(Ticket, Ticket.id == Admission.ticket_id)
+        .join(TicketBatch, TicketBatch.id == Ticket.batch_id)
+        .join(Order, Order.id == TicketBatch.order_id)
+        .outerjoin(ManualLockerUse, ManualLockerUse.ticket_id == Ticket.id)
+        .outerjoin(Locker, Locker.id == ManualLockerUse.locker_id)
+        .where(Admission.admitted_at >= start, Admission.admitted_at < end)
+        .order_by(Admission.admitted_at.desc())
+    ).all()
+
+    def iso_utc(value: datetime | None):
+        if value is None:
+            return None
+        return value.isoformat() + "Z" if value.tzinfo is None else value.isoformat()
+
+    records = [{
+        "admission_id": admission.id, "ticket_no": ticket.ticket_no, "order_no": order.order_no,
+        "category": ticket.category, "price_cents": ticket.price_cents,
+        "operator": admission.operator, "admitted_at": iso_utc(admission.admitted_at),
+        "locker": {"number": locker.number, "zone": locker.zone} if locker else None,
+    } for admission, ticket, order, locker in rows]
+    return {"report_date": day, "ticket_verifications": len(records), "records": records}
 
 
 def _history_page(session: Session, query: Select, page: int, page_size: int):

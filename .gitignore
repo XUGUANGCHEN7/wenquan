@@ -36,7 +36,25 @@ tmp/
 
 # Local command artifacts (the image already exists under backend/media/uploads)
 /NULL
-/frontend_2/$($h.Line.Substring(0
+
+# Device service runtime
+device_service/print-preview/
+device_service/printer-service.pid
+device_service/pending-device-result.json
+
+# SQLite runtime and backups
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+backend/*.sqlite3.bak
+backend/*.sqlite3.bak-*
+
+# Local-only workspace artifacts
+/.backup/
+/.tmp/
+/video/
+/frontend_2 实验版/
+/package-lock.json
 
 # Editors and OS
 .DS_Store

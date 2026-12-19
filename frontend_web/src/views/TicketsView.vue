@@ -19,7 +19,16 @@ const freeLockers = computed(() => lockers.value.filter(locker =>
 ).sort((a, b) => a.number.localeCompare(b.number, "zh-CN", { numeric: true })))
 const lockerGroups = computed(() => [
   { zone: "MALE", label: "男柜区" }, { zone: "FEMALE", label: "女柜区" },
-].map(group => ({ ...group, freeCount: freeLockers.value.filter(locker => locker.zone === group.zone).length })))
+].map(group => {
+  const zoneLockers = lockers.value.filter(locker => locker.zone === group.zone)
+  return {
+    ...group,
+    freeCount: freeLockers.value.filter(locker => locker.zone === group.zone).length,
+    inUseCount: zoneLockers.filter(locker => ["IN_USE", "BOUND", "RESERVED"].includes(locker.status)).length,
+  }
+}))
+const lockerAvailability = computed(() => lockerGroups.value
+  .map(group => `${group.label} 空闲 ${group.freeCount} · 使用中 ${group.inUseCount}`).join(" · "))
 async function loadLockers() {
   lockerLoading.value = true
   try { lockers.value = (await api.get<AccessOverview>("/operations/access/overview")).lockers; lockerError.value = "" }
@@ -37,10 +46,32 @@ const model = createTicketVerification({
 }, () => typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`)
 const { state, eligibleTickets, selectedTickets, canSubmit } = model
 const history = ref<{ refresh: () => Promise<void> } | null>(null)
-watch(() => state.results[0], () => { void history.value?.refresh() })
+watch(() => state.results[0], () => {
+  void history.value?.refresh()
+  historyDate.value = todayLocal()
+  void loadHistory()
+})
 const allSelected = computed(() => eligibleTickets.value.length > 0 && selectedTickets.value.length === eligibleTickets.value.length)
 const selectedAmount = computed(() => selectedTickets.value.reduce((sum, ticket) => sum + ticket.price_cents, 0))
 const canOperate = computed(() => auth.role === "frontdesk" || auth.role === "admin")
+interface VerificationRecord { admission_id: string; ticket_no: string; order_no: string; category: string; price_cents: number; operator: string; admitted_at: string; locker: { number: string; zone: string } | null }
+interface VerificationRecords { report_date: string; ticket_verifications: number; records: VerificationRecord[] }
+const todayLocal = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}` }
+const historyDate = ref(todayLocal()), historyLoading = ref(false), historyError = ref("")
+const historyRecords = ref<VerificationRecord[]>([]), historyTotal = ref(0)
+async function loadHistory() {
+  historyLoading.value = true; historyError.value = ""
+  try {
+    const result = await api.get<VerificationRecords>(`/operations/verification-records?report_date=${encodeURIComponent(historyDate.value)}`)
+    historyRecords.value = result.records; historyTotal.value = result.ticket_verifications
+  } catch (cause) {
+    historyRecords.value = []; historyTotal.value = 0
+    historyError.value = cause instanceof Error ? cause.message : "读取核验记录失败"
+  } finally { historyLoading.value = false }
+}
+const categoryLabel = (category: string) => category === "ADULT" ? "成人票" : category === "CHILD" ? "儿童票" : category
+const operatorLabel = (operator: string) => ({ frontdesk: "前台", admin: "管理员", finance: "财务" } as Record<string, string>)[operator] || operator
+onMounted(loadHistory)
 const isAutomatic = computed(() => state.allocationMode === "auto")
 const zoneShortages = computed(() => isAutomatic.value ? lockerGroups.value.filter(group =>
   selectedTickets.value.filter(ticket => state.lockerZones[ticket.ticket_no] === group.zone).length > group.freeCount,
@@ -105,7 +136,7 @@ function statusLabel(status: string) { return ({ UNUSED: "待使用", USED: "已
             <div class="ticket-selection-heading"><h3 id="ticket-selection-title">{{ isAutomatic ? '勾选票券与选择柜区' : '勾选票券与选择柜位' }}</h3><span class="muted">{{ eligibleTickets.length }} 张可选</span></div>
             <template v-if="state.order.order_type === 'TICKET'">
               <div class="locker-availability">
-                <span class="hint">{{ lockerLoading ? '正在读取空闲柜位…' : lockerGroups.map(group => `${group.label}空闲 ${group.freeCount} 个`).join(' · ') }}</span>
+                <span class="hint">{{ lockerLoading ? '正在读取柜位状态…' : lockerAvailability }}</span>
                 <div class="locker-actions">
                   <button type="button" class="button secondary compact" :disabled="state.busy || state.lookupBusy || lockerLoading" @click="loadLockers">{{ lockerLoading ? '读取中…' : '刷新柜位' }}</button>
                   <div class="allocation-mode" role="group" aria-label="分柜方式">
@@ -178,6 +209,34 @@ function statusLabel(status: string) { return ({ UNUSED: "待使用", USED: "已
         </tbody>
       </table>
     </VerificationHistory>
+
+    <section class="panel" aria-label="按日期核验记录">
+      <div class="panel-head"><h2>按日期查看核销记录</h2><span class="muted">选择日期查询当天核销明细</span></div>
+      <div class="history-toolbar">
+        <label>核销日期<input v-model="historyDate" type="date" @change="loadHistory" /></label>
+        <button type="button" class="button secondary" :disabled="historyLoading" @click="loadHistory">{{ historyLoading ? "读取中…" : "查询" }}</button>
+        <span class="muted">{{ historyDate }} 共核销 {{ historyTotal }} 张</span>
+      </div>
+      <p v-if="historyError" class="form-error">{{ historyError }}</p>
+      <div v-else-if="historyLoading" class="data-state">正在读取核验记录…</div>
+      <div v-else-if="!historyRecords.length" class="data-state">该日期暂无核销记录</div>
+      <div v-else class="table-wrap history-table">
+        <table>
+          <thead><tr><th>核销时间</th><th>票券号</th><th>订单号</th><th>票种</th><th>金额</th><th>柜号</th><th>操作人</th></tr></thead>
+          <tbody>
+            <tr v-for="record in historyRecords" :key="record.admission_id">
+              <td>{{ formatDateTime(record.admitted_at) }}</td>
+              <td class="mono">{{ record.ticket_no }}</td>
+              <td class="mono">{{ record.order_no }}</td>
+              <td>{{ categoryLabel(record.category) }}</td>
+              <td>¥{{ formatMoney(record.price_cents) }}</td>
+              <td>{{ record.locker ? `${record.locker.zone === 'MALE' ? '男柜区' : '女柜区'} · ${record.locker.number}` : '—' }}</td>
+              <td>{{ operatorLabel(record.operator) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -239,6 +298,11 @@ input[type="checkbox"]:disabled { cursor: not-allowed; }
 .result-row { overflow-wrap: anywhere; }
 .allocation-result { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: center; }
 .allocation-result strong { color: var(--green-dark); }
+.history-toolbar { display: flex; align-items: end; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-4); }
+.history-toolbar label { display: grid; gap: var(--space-2); }
+.history-toolbar input { width: 180px; }
+.history-table { max-height: 46vh; overflow: auto; }
+.history-table td { font-size: 13px; }
 @media (max-width: 1100px) {
   .ticket-order-columns { grid-template-columns: minmax(0, 1fr); }
   .ticket-order-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }

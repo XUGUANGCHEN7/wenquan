@@ -1,5 +1,5 @@
 import config from "../config.js"
-import { clearSession, getToken } from "./session.js"
+import { clearSession, getToken, redirectToLogin } from "./session.js"
 
 export function request(path, { method = "GET", data, auth = true } = {}) {
   const token = auth ? getToken() : ""
@@ -42,14 +42,63 @@ export async function loginMemberPreview() {
   return request("/auth/dev", { method: "POST", data: { role: "member" }, auth: false })
 }
 
+function sleep(milliseconds) {
+  return new Promise(resolve => setTimeout(resolve, milliseconds))
+}
+
+export async function payWechatPayment(paymentNo) {
+  const prepay = await request(`/payments/${paymentNo}/wechat/prepay`, { method: "POST" })
+  if (prepay.mode === "mock") {
+    await request(`/payments/${paymentNo}/mock-confirm`, { method: "POST" })
+    return { mode: "mock" }
+  }
+  if (prepay.mode === "paid") return { mode: "paid" }
+  try {
+    await new Promise((resolve, reject) => {
+      uni.requestPayment({
+        provider: "wxpay",
+        timeStamp: prepay.timeStamp,
+        nonceStr: prepay.nonceStr,
+        package: prepay.package,
+        signType: prepay.signType,
+        paySign: prepay.paySign,
+        success: resolve,
+        fail: reject,
+      })
+    })
+  } catch (error) {
+    const detail = error && error.errMsg ? error.errMsg : ""
+    const failure = new Error(detail.includes("cancel") ? "已取消支付" : "微信支付未完成")
+    failure.code = detail.includes("cancel") ? "PAY_CANCELLED" : "PAY_FAILED"
+    throw failure
+  }
+  return { mode: "wechat" }
+}
+
+async function waitForDiningOrder(orderNo, attempts = 6) {
+  for (let index = 0; index < attempts; index += 1) {
+    const order = await request(`/dining/orders/${orderNo}`)
+    if (order.status !== "PENDING") return order
+    await sleep(700)
+  }
+  return request(`/dining/orders/${orderNo}`)
+}
+
 export async function payOrder(orderNo, method) {
+  if (method === "WECHAT" && !getToken()) {
+    redirectToLogin("/pages/mine/index")
+    const error = new Error("请完成微信登录和手机号授权")
+    error.code = "AUTH_REQUIRED"
+    throw error
+  }
   const payment = await request(`/orders/${orderNo}/payments`, {
     method: "POST",
     data: { method: method.toLowerCase() },
   })
   if (method === "WECHAT") {
-    if (!config.development) throw new Error("正式微信支付适配器尚未配置")
-    await request(`/payments/${payment.payment_no}/mock-confirm`, { method: "POST" })
+    const channel = await payWechatPayment(payment.payment_no)
+    if (channel.mode === "mock" || channel.mode === "paid") return request(`/dining/orders/${orderNo}`)
+    return waitForDiningOrder(orderNo)
   }
   return request(`/dining/orders/${orderNo}`)
 }

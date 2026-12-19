@@ -1,0 +1,10 @@
+{
+  "backendBase": "http://127.0.0.1:8000/api/v1",
+  "deviceToken": "dev-device-service-change-me",
+  "workerId": "windows-frontdesk-01",
+  "readerId": "mock-reader",
+  "mockResult": "SUCCEEDED",
+  "printerName": "DL-58",
+  "encoding": "gbk",
+  "taskTypes": "PRINT_FOOD_TICKET"
+}
