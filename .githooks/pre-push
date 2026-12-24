@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+    if [ "$remote_ref" = refs/heads/main ] && [ "$local_ref" != "(delete)" ]; then
+        if [ "$local_sha" != "$(git rev-parse HEAD)" ]; then
+            echo "推送的提交与当前工作区不同，该版本由 GitHub Actions 检查。" >&2
+            exit 0
+        fi
+        exec uv run --project backend --frozen --extra dev python -X utf8 scripts/smoke.py </dev/null
+    fi
+done

@@ -1,0 +1,47 @@
+name: 冒烟测试
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend_*/package-lock.json
+      - name: 安装 uv
+        run: python -m pip install uv
+      - name: 运行核心流程、独立 MySQL、浏览器和微信包检查
+        run: uv run --project backend --frozen --extra dev python -X utf8 scripts/smoke.py --mysql --build
+      - name: 显示测试报告
+        if: always()
+        run: |
+          if test -f tmp/smoke/latest.md; then
+            cat tmp/smoke/latest.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "未生成报告，请查看环境准备步骤的日志。" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-report
+          path: tmp/smoke/latest.md
+          if-no-files-found: warn
+          retention-days: 14

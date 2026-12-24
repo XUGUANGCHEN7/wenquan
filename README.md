@@ -139,7 +139,19 @@ $env:WENQUAN_MOCK_RESULT="SUCCEEDED"
 
 `WENQUAN_MOCK_RESULT` 可设为 `SUCCEEDED`、`FAILED` 或 `UNKNOWN`。未知结果、超时和回传中断不会触发设备命令自动重试；已经执行但未回传的结果写入本地 journal，下个周期用同一任务号补传。详见 `device_service/README.md`。
 
-## 已执行验证
+## 一键冒烟测试
+
+Windows 双击 [一键冒烟测试.bat](一键冒烟测试.bat) 检查两个小程序、运营 Web、核验、退款、财务和打印预览。测试会启动独立后端和浏览器，结束后在 `tmp/smoke/latest.md` 生成中文报告。
+
+在项目根目录运行以下命令可选择检查范围。详见[冒烟测试与人工验收](docs/smoke.md)。
+
+| 使用场景 | PowerShell 命令 |
+| --- | --- |
+| 日常开发，临时 SQLite | `.\一键冒烟测试.bat` |
+| 交付前，含临时 MySQL、Web 类型检查和两个微信包编译 | `.\一键冒烟测试.bat --mysql --build` |
+| 营业前，只读检查正在运行的服务 | `.\一键冒烟测试.bat --live` |
+
+## 早期版本验证记录
 
 | 范围 | 命令 | 结果 |
 | --- | --- | --- |

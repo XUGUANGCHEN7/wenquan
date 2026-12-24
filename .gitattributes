@@ -1,0 +1,2 @@
+一键冒烟测试.bat text eol=crlf
+.githooks/pre-push text eol=lf

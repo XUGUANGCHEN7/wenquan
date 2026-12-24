@@ -132,6 +132,8 @@ npm run dev
 
 ### 4.3 验证启动是否成功
 
+启动服务后，在项目根目录运行 `.\一键冒烟测试.bat --live`。它会检查后端、票价读取、Web 首页和登录跨域配置。完整的隔离业务检查和人工验收见[冒烟测试说明](smoke.md)。
+
 ```powershell
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/health
 ```
