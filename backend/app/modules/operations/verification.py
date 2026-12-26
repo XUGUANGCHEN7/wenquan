@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
 from app.core.auth import AuthContext, Role, require_roles
-from app.core.database import get_db
+from app.core.database import get_db, read_committed_transaction
 from app.core.errors import ApiError
 from app.modules.access.models import Locker, ManualLockerUse
 from app.modules.audit import audit
@@ -320,7 +320,7 @@ def admit_code(payload: VerificationRequest, request: Request, auth: DeskAuth,
             "admitted_at": admission.admitted_at}
 
 
-@router.post("/rooms/verify-code")
+@router.post("/rooms/verify-code", dependencies=[Depends(read_committed_transaction)])
 def verify_private(payload: PrivateVerificationRequest, request: Request, auth: DeskAuth,
                    session: Session = Depends(get_db)):
     code = payload.code.strip()
@@ -329,8 +329,9 @@ def verify_private(payload: PrivateVerificationRequest, request: Request, auth: 
     booking = session.get(PrivateBooking, order.business_id if order else booking_id)
     if booking is None:
         raise ApiError(404, "PRIVATE_ORDER_NOT_FOUND", "私汤订单或预约不存在")
-    session.get(Order, booking.order_id, with_for_update=True)
-    booking = session.get(PrivateBooking, booking.id, with_for_update=True, populate_existing=True)
+    # Serialize retries on the order. Assignment takes the room lock before the booking lock.
+    paid_order = session.get(Order, booking.order_id, with_for_update=True, populate_existing=True)
+    booking = session.get(PrivateBooking, booking.id, populate_existing=True)
     actual_start, actual_end = RoomService.verification_interval(booking, payload.actual_start, payload.actual_end, auth.role)
     existing = session.scalar(select(RoomUse).where(RoomUse.booking_id == booking.id))
     if existing:
@@ -346,7 +347,6 @@ def verify_private(payload: PrivateVerificationRequest, request: Request, auth: 
         return {"booking_id": booking.id, "room_use_id": existing.id,
                 "room_number": existing.room.number, "status": existing.status,
                 "actual_end_at": existing.actual_end_at, "already_verified": True}
-    paid_order = order or session.get(Order, booking.order_id)
     if booking.status != "CONFIRMED" or paid_order is None or paid_order.status != "PAID":
         raise ApiError(409, "PRIVATE_ORDER_NOT_CONFIRMED", "订单尚未支付确认，不能核验分房")
     actual_start = actual_start or utcnow()

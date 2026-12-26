@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String, UniqueConstraint, event, inspect, select, update
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
 from app.modules.common import utcnow
@@ -67,6 +67,7 @@ class MemberSession(Base):
     appid: Mapped[str] = mapped_column(String(64), nullable=False)
     openid: Mapped[str] = mapped_column(String(128), nullable=False)
     member_id: Mapped[str | None] = mapped_column(ForeignKey("members.id"), nullable=True)
+    member: Mapped[Member | None] = relationship(viewonly=True)
     purpose: Mapped[str] = mapped_column(String(16), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)

@@ -17,6 +17,15 @@ from app.modules.rooms.service import RoomService
 
 class RoomExtensionService:
     @staticmethod
+    def _lock_use(session: Session, use_id: str) -> RoomUse | None:
+        # Keep the same room -> use lock order as booking inventory checks.
+        room_id = session.scalar(select(RoomUse.room_id).where(RoomUse.id == use_id))
+        if room_id is None:
+            return None
+        session.get(Room, room_id, with_for_update=True)
+        return session.get(RoomUse, use_id, with_for_update=True)
+
+    @staticmethod
     def _config(session: Session) -> tuple[int, int]:
         minutes = session.get(BusinessConfig, "extension_minutes")
         price = session.get(BusinessConfig, "extension_price_cents")
@@ -29,19 +38,18 @@ class RoomExtensionService:
         new_end = use.actual_end_at + timedelta(minutes=minutes)
         return RoomService._available(
             session, use.room_id, use.actual_end_at, new_end,
-            now=utcnow(), exclude_booking_id=use.booking_id, exclude_use_id=use.id,
+            now=utcnow(), lock=True, exclude_booking_id=use.booking_id, exclude_use_id=use.id,
         )
 
     @staticmethod
     def create(session: Session, *, room_use_id: str, binding_id: str,
                operator: str) -> tuple[RoomExtension, Order]:
-        use = session.get(RoomUse, room_use_id, with_for_update=True)
+        use = RoomExtensionService._lock_use(session, room_use_id)
         binding = session.get(CardBinding, binding_id, with_for_update=True)
         if use is None or use.status != "ACTIVE" or binding is None or binding.status != "BOUND":
             raise ApiError(409, "EXTENSION_NOT_ALLOWED", "An active use and bound wristband are required")
         if binding.room_use_id != use.id:
             raise ApiError(409, "WRISTBAND_ROOM_MISMATCH", "The wristband is not bound to this room use")
-        session.scalar(select(Room).where(Room.id == use.room_id).with_for_update())
         minutes, price = RoomExtensionService._config(session)
         if not RoomExtensionService._interval_available(session, use, minutes):
             raise ApiError(409, "EXTENSION_CONFLICT", "The extended use interval is unavailable")
@@ -63,9 +71,8 @@ class RoomExtensionService:
             return "PAID"
         if extension.status != "PENDING":
             return "EXCEPTION"
-        use = session.get(RoomUse, extension.room_use_id, with_for_update=True)
-        session.scalar(select(Room).where(Room.id == use.room_id).with_for_update())
-        if use.status != "ACTIVE" or not RoomExtensionService._interval_available(session, use, extension.minutes):
+        use = RoomExtensionService._lock_use(session, extension.room_use_id)
+        if use is None or use.status != "ACTIVE" or not RoomExtensionService._interval_available(session, use, extension.minutes):
             extension.status = "EXCEPTION"
             session.flush()
             return "EXCEPTION"

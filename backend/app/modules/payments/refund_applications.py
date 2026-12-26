@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import AuthContext, Role, require_roles
 from app.core.config import get_settings
-from app.core.database import get_db
+from app.core.database import get_db, read_committed_transaction
 from app.core.errors import ApiError
 from app.modules.audit import audit
 from app.modules.common import utcnow
@@ -48,8 +48,8 @@ def application_summary(order: Order, application: RefundApplication, refund_sta
             "created_at": application.created_at, "reviewed_at": application.reviewed_at}
 
 
-def block_pending_refund(session, order_id):
-    application = session.get(RefundApplication, order_id)
+def block_pending_refund(session, order_id, *, lock=False):
+    application = session.get(RefundApplication, order_id, with_for_update=lock)
     if application and application.status == "PENDING":
         raise ApiError(409, "REFUND_REVIEW_PENDING", "退款审核中，暂不能核销，请先处理申请")
 
@@ -101,7 +101,7 @@ def get_application(order_no: str, auth: MemberAuth, session: Session = Depends(
     return application_info(session, owned_order(session, order_no, auth.member_id))
 
 
-@router.post("/orders/{order_no}/refund-application")
+@router.post("/orders/{order_no}/refund-application", dependencies=[Depends(read_committed_transaction)])
 def apply(order_no: str, payload: ApplyRequest, request: Request, auth: MemberAuth, session: Session = Depends(get_db)):
     if session.get_bind().dialect.name == "sqlite":
         # SQLite ignores FOR UPDATE. Acquire its write lock before checking ticket state.

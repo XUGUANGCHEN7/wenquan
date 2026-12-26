@@ -17,11 +17,22 @@ class TicketService:
         return day.weekday() >= 5 or bool(rule and rule.is_holiday)
 
     @staticmethod
+    def product_price_table(session: Session) -> dict[str, tuple[int, int]]:
+        # Read a consistent set on every request, including the legacy child-price fallback.
+        keys = ("ticket_weekday_cents", "ticket_weekend_cents", "ticket_child_cents",
+                "ticket_weekday_child_cents", "ticket_holiday_child_cents")
+        prices = dict(session.execute(select(BusinessConfig.key, BusinessConfig.value)
+                                      .where(BusinessConfig.key.in_(keys))).all())
+        weekday = prices.get("ticket_weekday_cents", 2900)
+        holiday = prices.get("ticket_weekend_cents", 4900)
+        return {
+            "WEEKDAY": (weekday, prices.get("ticket_weekday_child_cents", prices.get("ticket_child_cents", weekday))),
+            "HOLIDAY": (holiday, prices.get("ticket_holiday_child_cents", prices.get("ticket_child_cents", holiday))),
+        }
+
+    @staticmethod
     def product_prices(session: Session, day_type: str) -> tuple[int, int]:
-        holiday = day_type == "HOLIDAY"
-        adult = TicketService._config(session, "ticket_weekend_cents" if holiday else "ticket_weekday_cents", 4900 if holiday else 2900)
-        child = TicketService._config(session, "ticket_holiday_child_cents" if holiday else "ticket_weekday_child_cents", TicketService._config(session, "ticket_child_cents", adult))
-        return adult, child
+        return TicketService.product_price_table(session)[day_type]
 
     @staticmethod
     def eligibility_error(session: Session, batch: TicketBatch):

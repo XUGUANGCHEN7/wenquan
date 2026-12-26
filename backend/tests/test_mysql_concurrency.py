@@ -31,17 +31,19 @@ def engine():
     test_engine.dispose()
 
 
-def test_last_available_room_is_sold_only_once(engine):
+@pytest.mark.parametrize("member_read", [False, True], ids=["dev-token", "member-session"])
+def test_last_available_room_is_sold_only_once(engine, member_read):
     from app.core.errors import ApiError
+    from app.modules.identity.models import Member
     from app.modules.rooms.models import PrivateBooking, Room, RoomBlock
     from app.modules.rooms.service import RoomService
 
     factory = sessionmaker(bind=engine, expire_on_commit=False)
-    visit_date = date.today() + timedelta(days=40)
+    visit_date = date.today() + timedelta(days=41 if member_read else 40)
     with factory() as session:
         rooms = session.scalars(select(Room).order_by(Room.number)).all()
         for room in rooms[1:]:
-            session.add(RoomBlock(id=f"concurrency-block-{room.id}", room_id=room.id,
+            session.add(RoomBlock(id=f"concurrency-block-{visit_date}-{room.id}", room_id=room.id,
                                   start_at=datetime.combine(visit_date, datetime.min.time()),
                                   end_at=datetime.combine(visit_date + timedelta(days=1), datetime.min.time()),
                                   reason="leave exactly one room", kind="MANUAL"))
@@ -51,7 +53,10 @@ def test_last_available_room_is_sold_only_once(engine):
 
     def hold_one():
         with factory() as session:
-            barrier.wait()
+            if member_read:
+                # Member authentication already opened a consistent read before the room lock.
+                assert session.get(Member, "member-demo") is not None
+            barrier.wait(timeout=15)
             try:
                 booking, _ = RoomService.create_booking(
                     session, member_id="member-demo", visit_date=visit_date, slot_indices=[0],

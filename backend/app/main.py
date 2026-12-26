@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 
+from anyio import CapacityLimiter
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -9,7 +10,8 @@ from pydantic import BaseModel
 
 from app.core.auth import AuthContext, CurrentAuth, OperationsAuth, Role
 from app.core.config import Settings, get_settings
-from app.core.database import Base, engine
+from app.core.database import Base, engine, get_db
+from sqlalchemy.orm import Session
 from app.core.errors import ApiError, install_error_handling
 
 
@@ -22,7 +24,10 @@ def create_app() -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        import app.models  # noqa: F401
+        from app import models  # noqa: F401
+
+        if engine.dialect.name == "mysql":
+            app.state.mysql_slots = CapacityLimiter(settings.mysql_pool_size + settings.mysql_max_overflow)
 
         if not settings.is_production:
             Base.metadata.create_all(engine)
@@ -86,15 +91,13 @@ def create_app() -> FastAPI:
         return {"role": auth.role, "member_id": auth.member_id, "appid": auth.appid}
 
     @app.get("/api/v1/members/{member_id}/profile", tags=["members"])
-    def member_profile(member_id: str, auth: CurrentAuth):
+    def member_profile(member_id: str, auth: CurrentAuth, session: Session = Depends(get_db)):
         if auth.role != Role.MEMBER or auth.member_id != member_id:
             raise ApiError(403, "RESOURCE_FORBIDDEN", "You can only access your own member profile")
-        from app.core.database import SessionLocal
         from app.modules.identity.models import Member
         from app.modules.identity.sessions import require_active, profile
 
-        with SessionLocal() as session:
-            return profile(require_active(session.get(Member, member_id)))
+        return profile(require_active(session.get(Member, member_id)))
 
     @app.get("/api/v1/operations/status", tags=["operations"])
     def operations_status(auth: OperationsAuth):

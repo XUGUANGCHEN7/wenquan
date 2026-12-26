@@ -140,11 +140,18 @@ class RoomService:
 
     @staticmethod
     def _available(session: Session, room_id: str, start: datetime, end: datetime,
-                   *, now: datetime, exclude_booking_id: str | None = None,
+                   *, now: datetime, lock: bool = False, exclude_booking_id: str | None = None,
                    exclude_use_id: str | None = None) -> bool:
+        def occupied(query) -> bool:
+            # InnoDB REPEATABLE READ can retain the pre-lock snapshot from authentication.
+            # A writer must also read the occupancy rows as of acquiring the room lock.
+            if lock:
+                query = query.with_for_update()
+            return session.scalar(query.limit(1)) is not None
+
         block = select(RoomBlock.id).where(
             RoomBlock.room_id == room_id, RoomBlock.start_at < end, RoomBlock.end_at > start)
-        if session.scalar(block.limit(1)):
+        if occupied(block):
             return False
         booking = select(PrivateBooking.id).where(
             PrivateBooking.internal_room_id == room_id,
@@ -153,7 +160,7 @@ class RoomService:
                 PrivateBooking.status.in_(ACTIVE_BOOKING_STATES)))
         if exclude_booking_id:
             booking = booking.where(PrivateBooking.id != exclude_booking_id)
-        if session.scalar(booking.limit(1)):
+        if occupied(booking):
             return False
         live_use = select(RoomUse.id).where(
             RoomUse.room_id == room_id,
@@ -163,38 +170,42 @@ class RoomService:
         )
         if exclude_use_id:
             live_use = live_use.where(RoomUse.id != exclude_use_id)
-        if session.scalar(live_use.limit(1)):
+        if occupied(live_use):
             return False
         use = select(RoomUse.id).where(
             RoomUse.room_id == room_id, RoomUse.actual_start_at < end,
             RoomUse.actual_end_at > start, RoomUse.status != "COMPLETED")
         if exclude_use_id:
             use = use.where(RoomUse.id != exclude_use_id)
-        return session.scalar(use.limit(1)) is None
+        return not occupied(use)
 
     @staticmethod
-    def _candidates(session: Session, start: datetime, end: datetime, *, lock: bool,
-                    exclude_booking_id: str | None = None) -> list[Room]:
+    def _rooms(session: Session, *, lock: bool) -> list[Room]:
         statement = select(Room).where(Room.in_inventory.is_(True), Room.active.is_(True)).order_by(
             func.length(Room.number), Room.number)
         if lock:
             statement = statement.with_for_update()
-        rooms = session.scalars(statement).all()
+        return session.scalars(statement).all()
+
+    @staticmethod
+    def _candidates(session: Session, start: datetime, end: datetime, *, locked_rooms: list[Room] | None = None,
+                    exclude_booking_id: str | None = None) -> list[Room]:
+        rooms = locked_rooms if locked_rooms is not None else RoomService._rooms(session, lock=False)
         now = utcnow()
         return [room for room in rooms if RoomService._available(
-            session, room.id, start, end, now=now, exclude_booking_id=exclude_booking_id)]
+            session, room.id, start, end, now=now, lock=locked_rooms is not None, exclude_booking_id=exclude_booking_id)]
 
     @staticmethod
     def availability(session: Session, visit_date: date, slot_indices: list[int]) -> int:
         start, end = RoomService.interval(visit_date, slot_indices)
-        return len(RoomService._candidates(session, start, end, lock=False))
+        return len(RoomService._candidates(session, start, end))
 
     @staticmethod
     def create_booking(session: Session, *, member_id: str, visit_date: date,
                        slot_indices: list[int], expected_arrival_at: datetime,
                        contact_phone: str | None = None) -> tuple[PrivateBooking, Order]:
         start, end = RoomService.interval(visit_date, slot_indices)
-        candidates = RoomService._candidates(session, start, end, lock=True)
+        candidates = RoomService._candidates(session, start, end, locked_rooms=RoomService._rooms(session, lock=True))
         if not candidates:
             raise ApiError(409, "NO_ROOM_AVAILABLE", "No room can cover the complete usage interval")
         config = session.get(BusinessConfig, "private_slot_price_cents")
@@ -243,7 +254,7 @@ class RoomService:
         actual_start, actual_end = RoomService.verification_interval(booking, actual_start, actual_end, operator)
         actual_end = actual_end or actual_start + timedelta(minutes=120 * booking.slot_count)
         candidates = RoomService._candidates(session, actual_start, actual_end,
-                                             lock=False, exclude_booking_id=booking.id)
+                                             exclude_booking_id=booking.id)
         return {"rooms": [{"id": room.id, "number": room.number} for room in candidates],
                 "actual_start": actual_start, "actual_end_at": actual_end}
 
@@ -255,14 +266,16 @@ class RoomService:
         if preliminary:
             session.get(Order, preliminary.order_id, with_for_update=True)
             from app.modules.payments.refund_applications import block_pending_refund
-            block_pending_refund(session, preliminary.order_id)
+            block_pending_refund(session, preliminary.order_id, lock=True)
+        # Match booking creation and inventory resizing: lock rooms before booking rows.
+        rooms = RoomService._rooms(session, lock=True)
         booking = session.get(PrivateBooking, booking_id, with_for_update=True)
         if booking is None or booking.status != "CONFIRMED":
             raise ApiError(409, "BOOKING_NOT_ASSIGNABLE", "Only a confirmed booking can be assigned")
         actual_start, actual_end = RoomService.verification_interval(booking, actual_start, actual_end, operator)
         actual_end = actual_end or actual_start + timedelta(minutes=120 * booking.slot_count)
         candidates = RoomService._candidates(
-            session, actual_start, actual_end, lock=True, exclude_booking_id=booking.id)
+            session, actual_start, actual_end, locked_rooms=rooms, exclude_booking_id=booking.id)
         if room_id:
             candidates = [room for room in candidates if room.id == room_id]
             if not candidates:

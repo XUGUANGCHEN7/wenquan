@@ -151,6 +151,58 @@ Windows 双击 [一键冒烟测试.bat](一键冒烟测试.bat) 检查两个小�
 | 交付前，含临时 MySQL、Web 类型检查和两个微信包编译 | `.\一键冒烟测试.bat --mysql --build` |
 | 营业前，只读检查正在运行的服务 | `.\一键冒烟测试.bat --live` |
 
+## MySQL 并发测试
+
+启动 Docker 后，在项目根目录执行以下命令。
+
+```powershell
+uv run --project backend --frozen --extra dev python -X utf8 scripts/concurrency.py --workers 20 --rounds 3
+```
+
+脚本启动一次性 MySQL 8.4 容器和本机临时后端，使用测试会员会话和模拟支付，结束后回收容器。支持 4 至 32 路并发、1 至 6 轮。脚本不会连接日常业务库。
+
+每轮检查私汤抢房与核验、退款申请与审批、充值、余额支付、公共票核销、抢柜、核销与退款竞争、点餐回调。脚本核对 HTTP 结果和数据库记录，预期的业务冲突（如柜位已满）计为正常。任一检查失败时退出码非零。该测试验证并发下的数据一致性，不测算生产环境的最大吞吐量。
+
+## 50、100、200 人阶梯压力测试
+
+启动 Docker 后，在项目根目录运行以下命令。
+
+```powershell
+uv run --project backend --frozen --extra dev python -X utf8 scripts/load_test.py --seconds 30
+```
+
+每档先让所有会员同时查余额，再连续执行查票价、下单、余额支付、查票、查订单和退款流程，最后同时抢一间私汤。每人使用独立登录会话，同一会员按顺序发请求。每档在指定的秒数内持续发起新流程，已启动的流程会继续到结束。默认单进程本机后端、独立压测进程、临时 MySQL 8.4 和模拟支付。
+
+运行后查看 `tmp/load/latest.md` 和 `tmp/load/latest.json`。脚本会检查账本、票券和占房结果。异常响应、超时或数据不一致会令脚本以非零状态退出。P95 衡量单次请求的耗时，包含排队时间。测试没有设定延迟合格线，结果不能直接换算为生产环境支持的在线人数。
+
+### 对比连接池与多进程
+
+在 PowerShell 中按顺序运行各组，避免不同压测进程争用本机资源。每组使用单独创建的临时 MySQL。结束后会恢复原有的连接池环境变量。
+
+```powershell
+& {
+    $oldSize = $env:MYSQL_POOL_SIZE
+    $oldOverflow = $env:MYSQL_MAX_OVERFLOW
+    try {
+        $env:MYSQL_MAX_OVERFLOW = "0"
+        foreach ($workers in 1, 4) {
+            $env:MYSQL_POOL_SIZE = if ($workers -eq 1) { "15" } else { "8" }
+            foreach ($mode in "shared", "independent") {
+                uv run --project backend --frozen --extra dev python -X utf8 scripts/load_test.py --seconds 30 --workers $workers --client-mode $mode --report-name "$mode-$workers"
+                if ($LASTEXITCODE -ne 0) { throw "压测失败，请查看当前组日志" }
+            }
+        }
+    } finally {
+        $env:MYSQL_POOL_SIZE = $oldSize
+        $env:MYSQL_MAX_OVERFLOW = $oldOverflow
+    }
+}
+```
+
+- `--report-name` 将各组结果分别写入 `tmp/load/<名称>/`。默认的 `shared` 使用与旧版相同的共享 HTTP 连接池。`independent` 为每位虚拟用户单独分配一个 HTTP 客户端，适合检查压测端排队的影响。两种模式都为每位会员签发独立登录会话。
+- `--workers 4` 启动四个共用数据库的 Uvicorn 实例，监听四个独立的本机临时端口，按会员轮流分配实例。脚本核对每个实例是否都收到请求。此方式不含反向代理或外网开销，也不验证 Windows 多进程共用同一个监听端口。
+- MySQL 每进程最多使用 `MYSQL_POOL_SIZE + MYSQL_MAX_OVERFLOW` 个连接，默认 15 + 0。连接按需建立。测试中的四进程配置总上限为 32 个应用连接，部署时还需给其他服务、迁移和运维留出余量。SQLite 不使用这两项设置。
+
 ## 早期版本验证记录
 
 | 范围 | 命令 | 结果 |

@@ -15,6 +15,8 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     database_url: str = "sqlite+pysqlite:///./wenquan.sqlite3"
+    mysql_pool_size: int = Field(default=15, ge=1, le=100)
+    mysql_max_overflow: int = Field(default=0, ge=0, le=100)
     web_origin: str = "http://localhost:5173"
     media_dir: str = DEFAULT_MEDIA_DIR
     dev_auth_enabled: bool = True

@@ -32,9 +32,10 @@ def ticket_prices(visit_date: date, session: Session = Depends(get_db)):
 
 @router.get("/ticket-products")
 def ticket_products(session: Session = Depends(get_db)):
-    return [{"day_type": kind, "name": name, "adult_cents": prices[0], "child_cents": prices[1], "valid_days": 30}
-            for kind, name in (("WEEKDAY", "工作日票"), ("HOLIDAY", "节假日票"))
-            for prices in [TicketService.product_prices(session, kind)]]
+    prices = TicketService.product_price_table(session)
+    return [{"day_type": kind, "name": name, "adult_cents": prices[kind][0],
+             "child_cents": prices[kind][1], "valid_days": 30}
+            for kind, name in (("WEEKDAY", "工作日票"), ("HOLIDAY", "节假日票"))]
 
 
 @router.get("/recharge-activities")

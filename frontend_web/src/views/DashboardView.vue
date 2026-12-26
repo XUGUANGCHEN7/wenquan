@@ -14,7 +14,6 @@ const error = ref("")
 const exceptions = ref<Exceptions | null>(null)
 const rooms = ref<RoomBoardItem[]>([])
 const summary = ref<{ ticket_verifications: number; private_verifications: number } | null>(null)
-const status = ref<Record<string, string>>({})
 const canViewExceptions = computed(() => auth.role !== "merchant")
 const canViewRooms = computed(() => auth.role === "frontdesk" || auth.role === "admin")
 const canViewSummary = computed(() => auth.role !== "merchant")
@@ -26,7 +25,6 @@ async function load() {
   loading.value = true
   error.value = ""
   try {
-    status.value = await api.get<Record<string, string>>("/operations/status")
     const requests: Promise<unknown>[] = []
     if (canViewExceptions.value) requests.push(loadExceptions().then((data) => { exceptions.value = data }))
     if (canViewRooms.value) requests.push(api.get<RoomBoardItem[]>("/operations/rooms/board").then((data) => { rooms.value = data }))
@@ -48,8 +46,6 @@ onMounted(load)
       <article class="metric-card"><span>今日私汤核验</span><strong>{{ summary?.private_verifications ?? "—" }}</strong><small>已核验并起算的私汤房</small></article>
       <article class="metric-card"><span>待处理异常</span><strong>{{ exceptionCount }}</strong><small>{{ canViewExceptions ? "退款、设备、冲突与送达" : "商家账号仅处理出餐队列" }}</small></article>
       <article class="metric-card"><span>占用中私汤房</span><strong>{{ canViewRooms ? occupied : "—" }}</strong><small>使用中及其他占用房间</small></article>
-      <article class="metric-card"><span>支付模式</span><strong class="text-value">{{ status.payment_mode ?? "—" }}</strong><small>正式环境需替换支付适配器</small></article>
-      <article class="metric-card"><span>设备模式</span><strong class="text-value">{{ status.device_mode ?? "—" }}</strong><small>真实 SDK/NFC 尚未联调</small></article>
     </section>
     <div class="dashboard-grid">
       <section class="panel"><div class="panel-head"><h2>今日工作提示</h2></div>

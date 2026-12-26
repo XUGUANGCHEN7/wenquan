@@ -7,9 +7,9 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import AuthContext, OptionalAuth, Role, require_roles
 from app.core.config import Settings, get_settings
-from app.core.database import get_db
+from app.core.database import get_db, read_committed_transaction
 from app.core.errors import ApiError
-from app.modules.payments.models import Order, Payment
+from app.modules.payments.models import Order, Payment, Refund, RefundApplication
 from app.modules.payments.service import PaymentService
 
 router = APIRouter(prefix="/api/v1/orders", tags=["orders"])
@@ -24,9 +24,13 @@ def order_dict(order: Order) -> dict:
     from sqlalchemy.orm import object_session
     from app.modules.payments.refund_applications import application_info
     session = object_session(order)
+    return _order_fields(order, application_info(session, order) if session else None)
+
+
+def _order_fields(order: Order, application: dict | None) -> dict:
     return {
         "id": order.id,
-        "refund_application": application_info(session, order) if session else None,
+        "refund_application": application,
         "order_no": order.order_no, "order_type": order.order_type, "status": order.status,
         "business_id": order.business_id,
         "amount_cents": order.amount_cents, "payment_method": order.payment_method,
@@ -44,9 +48,16 @@ def assert_order_access(order: Order, auth: AuthContext | None) -> None:
 
 @router.get("")
 def my_orders(auth: MemberAuth, session: Session = Depends(get_db)):
-    orders = session.scalars(select(Order).where(Order.member_id == auth.member_id)
-                             .order_by(Order.created_at.desc()).limit(100)).all()
-    return [order_dict(order) for order in orders]
+    from app.modules.payments.refund_applications import application_summary
+
+    rows = session.execute(
+        select(Order, RefundApplication, Refund.status)
+        .outerjoin(RefundApplication, RefundApplication.order_id == Order.id)
+        .outerjoin(Refund, Refund.refund_no == RefundApplication.refund_no)
+        .where(Order.member_id == auth.member_id).order_by(Order.created_at.desc()).limit(100)
+    )
+    return [_order_fields(order, application_summary(order, app, status) if app else None)
+            for order, app, status in rows]
 
 
 @router.get("/{order_no}")
@@ -91,16 +102,17 @@ def order_detail(order_no: str, auth: OptionalAuth, session: Session = Depends(g
     return result
 
 
-@router.post("/{order_no}/payments", status_code=201)
+@router.post("/{order_no}/payments", status_code=201, dependencies=[Depends(read_committed_transaction)])
 def create_payment(order_no: str, payload: PaymentRequest, auth: OptionalAuth,
                    session: Session = Depends(get_db),
                    settings: Settings = Depends(get_settings)):
-    order = session.scalar(select(Order).where(Order.order_no == order_no))
+    order = session.scalar(select(Order).where(Order.order_no == order_no)
+                           .with_for_update().execution_options(populate_existing=True))
     if order is None:
         raise ApiError(404, "ORDER_NOT_FOUND", "Order not found")
     assert_order_access(order, auth)
     member_id = auth.member_id if auth and auth.role == Role.MEMBER else None
-    payment = PaymentService.create_payment(session, order_no, member_id, payload.method.upper())
+    payment = PaymentService.pay_locked_order(session, order, member_id, payload.method.upper())
     session.commit()
     return {"payment_no": payment.payment_no, "order_no": order.order_no,
             "status": payment.status.lower(), "amount_cents": payment.amount_cents,

@@ -2,6 +2,28 @@ from fastapi.testclient import TestClient
 import pytest
 
 
+def test_database_queue_timeout_and_release(client, member_headers, monkeypatch):
+    import anyio
+    from app.core import database
+
+    limiter = client.portal.call(anyio.CapacityLimiter, 1)
+    monkeypatch.setattr(client.app.state, "mysql_slots", limiter, raising=False)
+    monkeypatch.setattr(database, "move_on_after", lambda _: anyio.move_on_after(0.05))
+    client.portal.call(limiter.acquire_on_behalf_of_nowait, "busy")
+    try:
+        response = client.get("/api/v1/wallet/balance", headers=member_headers)
+        assert response.status_code == 503
+        assert response.json()["code"] == "DATABASE_BUSY"
+        assert client.get("/api/v1/health").status_code == 200
+    finally:
+        client.portal.call(limiter.release_on_behalf_of, "busy")
+
+    assert client.get("/api/v1/wallet/balance").status_code == 401
+    assert limiter.borrowed_tokens == 0
+    assert client.get("/api/v1/wallet/balance", headers=member_headers).status_code == 200
+    assert limiter.borrowed_tokens == 0
+
+
 def test_health_and_versioned_openapi(client: TestClient):
     response = client.get("/api/v1/health")
     assert response.status_code == 200

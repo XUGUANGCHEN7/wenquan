@@ -63,9 +63,6 @@ class WalletService:
     def debit(session: Session, member_id: str, amount_cents: int, reference: str) -> LedgerEntry:
         if amount_cents <= 0:
             raise ApiError(422, "INVALID_DEBIT", "Debit amount must be positive")
-        existing = WalletService._existing(session, member_id, "CONSUME", reference)
-        if existing:
-            return existing
         account = WalletService._account(session, member_id, lock=True)
         existing = WalletService._existing(session, member_id, "CONSUME", reference, lock=True)
         if existing:
@@ -87,12 +84,6 @@ class WalletService:
 
     @staticmethod
     def refund(session: Session, member_id: str, original_reference: str, reference: str) -> LedgerEntry:
-        existing = WalletService._existing(session, member_id, "REVERSAL", reference)
-        if existing:
-            return existing
-        original = WalletService._existing(session, member_id, "CONSUME", original_reference)
-        if original is None:
-            raise ApiError(404, "ORIGINAL_DEBIT_NOT_FOUND", "Original wallet debit not found")
         account = WalletService._account(session, member_id, lock=True)
         existing = WalletService._existing(session, member_id, "REVERSAL", reference, lock=True)
         if existing:

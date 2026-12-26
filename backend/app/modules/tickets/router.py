@@ -56,10 +56,13 @@ def create_order(payload: TicketOrderRequest, auth: MemberAuth, session: Session
 
 @router.get("/tickets/orders/{order_no}")
 def order_detail(order_no: str, auth: MemberAuth, session: Session = Depends(get_db)):
-    order = session.scalar(select(Order).where(Order.order_no == order_no))
-    if order is None or order.member_id != auth.member_id or order.order_type != "TICKET":
+    row = session.execute(select(Order, TicketBatch)
+                          .join(TicketBatch, TicketBatch.id == Order.business_id)
+                          .where(Order.order_no == order_no, Order.member_id == auth.member_id,
+                                 Order.order_type == "TICKET")).one_or_none()
+    if row is None:
         raise ApiError(404, "ORDER_NOT_FOUND", "Ticket order not found")
-    batch = session.get(TicketBatch, order.business_id)
+    order, batch = row
     tickets = session.scalars(select(Ticket).where(Ticket.batch_id == batch.id)
                               .order_by(Ticket.visitor_index)).all()
     return {**TicketService.metadata(session, batch), "order_no": order.order_no, "status": order.status, "amount_cents": order.amount_cents,

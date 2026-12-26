@@ -38,9 +38,15 @@ class PaymentService:
 
     @staticmethod
     def create_payment(session: Session, order_no: str, member_id: str | None, method: str) -> Payment:
+        order = session.scalar(select(Order).where(Order.order_no == order_no)
+                               .with_for_update().execution_options(populate_existing=True))
+        return PaymentService.pay_locked_order(session, order, member_id, method)
+
+    @staticmethod
+    def pay_locked_order(session: Session, order: Order | None, member_id: str | None, method: str) -> Payment:
+        """Caller holds the order row lock through commit, including the ownership check."""
         from app.modules.common import new_business_no, new_id
 
-        order = session.scalar(select(Order).where(Order.order_no == order_no).with_for_update())
         if order is None or order.member_id != member_id:
             raise ApiError(404, "ORDER_NOT_FOUND", "Order not found")
         if order.status != "PENDING":
@@ -54,14 +60,15 @@ class PaymentService:
         payment = session.scalar(select(Payment).where(Payment.order_id == order.id).with_for_update())
         if payment and payment.method != method:
             raise ApiError(409, "PAYMENT_METHOD_CONFLICT", "Order already has a different payment method")
+        charge = method == "BALANCE" and (payment is None or payment.status != "SUCCESS")
+        if charge:
+            WalletService.debit(session, member_id, order.amount_cents, order.order_no)
         if payment is None:
             payment = Payment(id=new_id("pay"), payment_no=new_business_no("PY"), order_id=order.id,
                               method=method, amount_cents=order.amount_cents)
             session.add(payment)
-            session.flush()
         order.payment_method = method
-        if method == "BALANCE" and payment.status != "SUCCESS":
-            WalletService.debit(session, member_id, order.amount_cents, order.order_no)
+        if charge:
             payment.status = "SUCCESS"
             payment.channel_transaction_id = f"wallet-{order.order_no}"
             payment.confirmed_at = utcnow()

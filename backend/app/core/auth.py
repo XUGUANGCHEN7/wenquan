@@ -51,11 +51,10 @@ def _token_context(token: str, settings: Settings) -> AuthContext | None:
 
 
 def _member_context(token: str, db: Session) -> AuthContext:
-    from app.modules.identity.models import Member
     from app.modules.identity.sessions import require_active, require_session
 
     record = require_session(db, token, "MEMBER")
-    member = require_active(db.get(Member, record.member_id))
+    member = require_active(record.member)
     if not member.phone or member.phone_verified_at is None:
         raise ApiError(401, "REGISTRATION_REQUIRED", "请先完成手机号注册")
     return AuthContext(role=Role.MEMBER, member_id=member.id, appid=record.appid,
@@ -91,7 +90,7 @@ OptionalAuth = Annotated[AuthContext | None, Depends(get_optional_auth)]
 
 
 def require_roles(*roles: Role):
-    def dependency(auth: CurrentAuth) -> AuthContext:
+    async def dependency(auth: CurrentAuth) -> AuthContext:
         if auth.role not in roles:
             raise ApiError(403, "RESOURCE_FORBIDDEN", "This role cannot access the resource")
         return auth

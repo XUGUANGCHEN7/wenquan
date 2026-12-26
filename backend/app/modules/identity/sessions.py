@@ -3,7 +3,7 @@ import secrets
 from datetime import timedelta
 
 from sqlalchemy import delete, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.errors import ApiError
 from app.modules.common import utcnow
@@ -34,6 +34,8 @@ def require_session(db: Session, token: str, purpose: str, *, lock=False) -> Mem
     statement = select(MemberSession).where(MemberSession.token_hash == token_hash(token))
     if lock:
         statement = statement.with_for_update()
+    elif purpose == "MEMBER":
+        statement = statement.options(joinedload(MemberSession.member))
     record = db.scalar(statement)
     if record is None or record.purpose != purpose or record.expires_at <= utcnow():
         raise ApiError(401, 'AUTH_INVALID', '登录凭证已失效，请重新登录')
